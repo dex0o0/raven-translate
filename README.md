@@ -2,6 +2,9 @@
 
 **A modular screen translation tool built with Rust.**
 
+[![GitHub](https://img.shields.io/badge/GitHub-dex0o0%2Fraven--translate-black?logo=github)](https://github.com/dex0o0/raven-translate)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Raven Translate is an experimental screen translation application designed to recognize text on your screen, translate it, and display the result through an overlay.
 
 The project is built as a modular Rust workspace, with separate crates for OCR, core functionality, overlay rendering, settings, and translation engines.
@@ -21,16 +24,13 @@ The project is built as a modular Rust workspace, with separate crates for OCR, 
 ```text
 raven-translate/
 ├── crates/
-│   ├── core/          # Core application logic
-│   ├── ocr/           # Text recognition
-│   ├── overlay/       # Translation overlay
-│   ├── settings/      # Application settings
-│   └── translation/   # Translation engines
+│   ├── core/
+│   ├── ocr/
+│   ├── overlay/
+│   ├── settings/
+│   └── translation/
 │       ├── engines/
-│       │   ├── argos.rs
-│       │   └── libretranslate.rs
 │       └── python/
-│           └── argos_bridge.py
 ├── Cargo.toml
 └── Cargo.lock
 ```
@@ -48,7 +48,7 @@ raven-translate/
 Clone the repository:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/dex0o0/raven-translate.git
 cd raven-translate
 ```
 
@@ -72,22 +72,20 @@ cargo test --workspace
 
 ## Translation Engines
 
-| Engine | Type | Description |
-|---|---|---|
-| Argos Translate | Offline | Local translation without requiring an external translation API |
-| LibreTranslate | Online | Translation through a LibreTranslate server |
+| Engine          | Type    | Description                                           |
+| --------------- | ------- | ----------------------------------------------------- |
+| Argos Translate | Offline | Local translation without an external translation API |
+| LibreTranslate  | Online  | Translation through a LibreTranslate server           |
 
-## Development
+## Development Status
 
-Raven Translate is currently under active development.
-
-The project follows a modular workspace structure to keep individual components independent and make it easier to add new OCR and translation backends.
+Raven Translate is currently under active development. Features, architecture, and APIs may change as the project evolves.
 
 Contributions, suggestions, and bug reports are welcome.
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+Distributed under the [MIT License](LICENSE).
 
 ---
 
