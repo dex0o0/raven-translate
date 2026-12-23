@@ -7,11 +7,12 @@
 
 Raven Translate is an experimental screen translation application designed to recognize text on your screen, translate it, and display the result through an overlay.
 
-The project is built as a modular Rust workspace, with separate crates for OCR, core functionality, overlay rendering, settings, and translation engines.
+The project is built as a modular Rust workspace, with separate crates for screen capture, OCR, core functionality, overlay rendering, settings, and translation engines.
 
 ## Features
 
-- **Screen OCR** — Extract text from screen content using Tesseract.
+- **Screen Capture** — Select a screen region on Wayland using `slurp` and capture it with `grim`.
+- **Screen OCR** — Extract text from captured images using Tesseract.
 - **Multiple Translation Engines** — Support for offline and online translation backends.
 - **Offline Translation** — Integration with Argos Translate.
 - **Online Translation** — Translation through a LibreTranslate-compatible server.
@@ -24,6 +25,7 @@ The project is built as a modular Rust workspace, with separate crates for OCR, 
 ```text
 raven-translate/
 ├── crates/
+│   ├── capture/
 │   ├── core/
 │   ├── ocr/
 │   ├── overlay/
@@ -41,6 +43,8 @@ raven-translate/
 ## Requirements
 
 - Stable Rust toolchain
+- A Wayland compositor with the required capture protocols
+- `slurp` and `grim` available in `PATH` for region capture
 - Tesseract OCR (for OCR operations)
 - Python 3 and Argos Translate (for the offline Argos engine)
 - A LibreTranslate-compatible server (for online translation)
@@ -67,9 +71,27 @@ Run the automated tests:
 cargo test --workspace
 ```
 
-The default test suite does not require Tesseract, ImageMagick, Python, or installed translation models.
+The default test suite does not require a running Wayland session, `slurp`, `grim`, Tesseract, ImageMagick, Python, or installed translation models.
 
-### Running Argos integration tests
+## Screen Capture
+
+The `raven-capture` crate provides an interactive Wayland region capture API. It runs `slurp` to select a rectangle and passes the returned geometry directly to `grim`. The PNG bytes are kept in memory; no shell command or temporary screenshot file is used.
+
+```rust
+use raven_capture::capture_region;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let image = capture_region()?;
+    std::fs::write("/tmp/raven-region.png", image.as_png_bytes())?;
+    Ok(())
+}
+```
+
+The default configuration expects the executables to be named `slurp` and `grim`. Use `CaptureConfig::new(slurp_path, grim_path)` and `capture_region_with_config` to provide explicit executable paths.
+
+The capture backend is currently Wayland-only. Other desktop backends can be added behind the same crate boundary later.
+
+## Running Argos integration tests
 
 The Argos integration tests are ignored by default because they require a local Python environment and installed language models. Set the following variables to run them:
 
