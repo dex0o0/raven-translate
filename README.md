@@ -14,10 +14,10 @@ The project is built as a modular Rust workspace, with separate crates for OCR, 
 - **Screen OCR** — Extract text from screen content using Tesseract.
 - **Multiple Translation Engines** — Support for offline and online translation backends.
 - **Offline Translation** — Integration with Argos Translate.
-- **Online Translation** — Integration with LibreTranslate.
+- **Online Translation** — Translation through a LibreTranslate-compatible server.
 - **Modular Architecture** — Independent crates for easier development and maintenance.
 - **Overlay System** — Dedicated crate for displaying translated content.
-- **Configurable Settings** — A separate settings module for application configuration.
+- **Configurable Settings** — A separate crate for application configuration.
 
 ## Architecture
 
@@ -31,17 +31,19 @@ raven-translate/
 │   └── translation/
 │       ├── engines/
 │       └── python/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── Cargo.toml
 └── Cargo.lock
 ```
 
 ## Requirements
 
-- Rust toolchain (stable)
-- Tesseract OCR
-- Python 3 (for the Argos Translate bridge)
-- Argos Translate and the required language models for offline translation
-- A LibreTranslate instance for online translation
+- Stable Rust toolchain
+- Tesseract OCR (for OCR operations)
+- Python 3 and Argos Translate (for the offline Argos engine)
+- A LibreTranslate-compatible server (for online translation)
 
 ## Getting Started
 
@@ -52,41 +54,51 @@ git clone https://github.com/dex0o0/raven-translate.git
 cd raven-translate
 ```
 
-Build the workspace:
-
-```bash
-cargo build --workspace
-```
-
-Check the project:
+Build and check the workspace:
 
 ```bash
 cargo check --workspace
+cargo build --workspace
 ```
 
-Run tests:
+Run the automated tests:
 
 ```bash
 cargo test --workspace
 ```
 
+The default test suite does not require Tesseract, ImageMagick, Python, or installed translation models.
+
+### Running Argos integration tests
+
+The Argos integration tests are ignored by default because they require a local Python environment and installed language models. Set the following variables to run them:
+
+- `RAVEN_ARGOS_PYTHON` — path to the Python interpreter containing `argostranslate` (optional; defaults to `python3`).
+- `RAVEN_ARGOS_DIR` — Argos data root. The directory should contain the `data`, `cache`, and `config` directories used by the engine.
+
+Then run:
+
+```bash
+RAVEN_ARGOS_PYTHON=/path/to/python \
+RAVEN_ARGOS_DIR=/path/to/argos-data \
+cargo test -p raven-translation --test argos -- --ignored
+```
+
+The two input-validation tests remain part of the normal test suite and do not launch Python.
+
 ## Translation Engines
 
-| Engine          | Type    | Description                                           |
-| --------------- | ------- | ----------------------------------------------------- |
+| Engine | Type | Description |
+| --- | --- | --- |
 | Argos Translate | Offline | Local translation without an external translation API |
-| LibreTranslate  | Online  | Translation through a LibreTranslate server           |
+| LibreTranslate | Online | Translation through a LibreTranslate-compatible server |
 
 ## Development Status
 
-Raven Translate is currently under active development. Features, architecture, and APIs may change as the project evolves.
+Raven Translate is experimental and under active development. Features, architecture, and APIs may change.
 
 Contributions, suggestions, and bug reports are welcome.
 
 ## License
 
 Distributed under the [MIT License](LICENSE).
-
----
-
-**Built with Rust.**
