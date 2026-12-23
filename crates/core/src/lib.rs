@@ -1,5 +1,8 @@
 use std::path::Path;
 
+pub use raven_capture::{
+    capture_region, capture_region_with_config, CaptureConfig, CaptureError, CapturedImage,
+};
 pub use raven_ocr::{OcrLanguage, OcrOptions, PageSegmentationMode};
 
 #[derive(Debug)]
