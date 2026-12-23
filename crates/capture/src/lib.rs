@@ -258,12 +258,12 @@ mod tests {
             fs::set_permissions(executable, permissions).unwrap();
         }
 
-        let config = CaptureConfig::new(&slurp, &grim);
+        let config = CaptureConfig::new(slurp.clone(), grim.clone());
         let result = capture_region_with_config(&config);
 
         let _ = fs::remove_dir_all(&test_dir);
 
         let image = result.expect("capture pipeline should return the PNG written by grim");
-        assert_eq!(image.as_png_bytes(), PNG_SIGNATURE);
+        assert_eq!(image.as_png_bytes(), &PNG_SIGNATURE[..]);
     }
 }
