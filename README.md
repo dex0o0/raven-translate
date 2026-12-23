@@ -1,56 +1,49 @@
 # Raven Translate
 
-**A modular screen translation tool built with Rust.**
+**A modular, Rust-based screen text recognition and translation project.**
 
 [![GitHub](https://img.shields.io/badge/GitHub-dex0o0%2Fraven--translate-black?logo=github)](https://github.com/dex0o0/raven-translate)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Raven Translate is an experimental screen translation application designed to recognize text on your screen, translate it, and display the result through an overlay.
+Raven Translate is an experimental Wayland-first project for selecting an area of the screen, extracting its text with OCR, translating that text, and eventually presenting the result in an overlay.
 
-The project is built as a modular Rust workspace, with separate crates for screen capture, OCR, core functionality, overlay rendering, settings, and translation engines.
+The repository is a Rust workspace. Capture, OCR, translation, core orchestration, overlay, and settings are kept in separate crates so that each part can be developed and tested independently.
 
-## Features
+> **Project status:** the region-capture and OCR pipeline is implemented. Translation engines are available in the translation crate; the application-level overlay, settings integration, and complete end-user workflow are still under development. This repository does not yet provide a finished desktop application.
 
-- **Screen Capture** — Select a screen region on Wayland using `slurp` and capture it with `grim`.
-- **In-memory OCR** — Send captured PNG bytes directly to Tesseract through standard input, without creating an intermediate image file.
-- **One-call Region Recognition** — Capture a selected screen region and extract its text through the `raven-core` API.
-- **Multiple Translation Engines** — Support for offline and online translation backends.
-- **Offline Translation** — Integration with Argos Translate.
-- **Online Translation** — Translation through a LibreTranslate-compatible server.
-- **Modular Architecture** — Independent crates for easier development and maintenance.
-- **Overlay System** — Dedicated crate for displaying translated content.
-- **Configurable Settings** — A separate crate for application configuration.
+## Current capabilities
 
-## Architecture
+- **Wayland region capture:** use `slurp` to select a region and `grim` to capture it as PNG.
+- **In-memory OCR:** pass captured PNG bytes to Tesseract through standard input, avoiding an intermediate screenshot file.
+- **Core recognition API:** capture a selected region and recognize it through one `raven-core` call.
+- **Translation backends:** an offline Argos Translate bridge and a LibreTranslate-compatible HTTP backend.
+- **Portable tests and CI:** core tests use mock executables; the default test suite does not require a live Wayland session or installed translation models.
 
-```text
-raven-translate/
-├── crates/
-│   ├── capture/
-│   ├── core/
-│   ├── ocr/
-│   ├── overlay/
-│   ├── settings/
-│   └── translation/
-│       ├── engines/
-│       └── python/
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── Cargo.toml
-└── Cargo.lock
-```
+## Workspace layout
+
+| Crate | Responsibility |
+| --- | --- |
+| `raven-capture` | Wayland region selection and PNG capture using `slurp` and `grim`. |
+| `raven-ocr` | Tesseract-based OCR for image paths and in-memory image bytes. |
+| `raven-translation` | Shared translation types and Argos / LibreTranslate engines. |
+| `raven-core` | Public API for composing screen capture and OCR; translation engines remain independently usable through `raven-translation`. |
+| `raven-overlay` | Reserved for translated-text presentation. |
+| `raven-settings` | Reserved for application configuration. |
+
+More detail: [Architecture](docs/architecture.md), [Development guide](docs/development.md), and [Translation engines](docs/translation.md).
 
 ## Requirements
 
-- Stable Rust toolchain
-- A Wayland compositor with the required capture protocols
-- `slurp` and `grim` available in `PATH` for region capture
-- Tesseract OCR with the required language data (for OCR operations)
-- Python 3 and Argos Translate (for the offline Argos engine)
-- A LibreTranslate-compatible server (for online translation)
+- Stable Rust toolchain (edition 2024).
+- A Wayland compositor for interactive region capture.
+- `slurp` and `grim` available in `PATH`.
+- Tesseract OCR and the language data for the languages you want to recognize.
+- Python 3 and the `argostranslate` package only when using the Argos backend.
+- Access to a LibreTranslate-compatible server only when using that backend.
 
-## Getting Started
+The capture and OCR libraries invoke external programs directly; they do not require a particular Linux distribution.
+
+## Getting started
 
 Clone the repository:
 
@@ -59,47 +52,22 @@ git clone https://github.com/dex0o0/raven-translate.git
 cd raven-translate
 ```
 
-Build and check the workspace:
+Check, build, and test the workspace:
 
 ```bash
-cargo check --workspace
+cargo fmt --all -- --check
+cargo check --workspace --all-targets
+cargo test --workspace
 cargo build --workspace
 ```
 
-Run the automated tests:
+The default test suite is designed to run without a real Wayland session, `slurp`, `grim`, Tesseract, Python Argos packages, or downloaded translation models. Tests that need a real external service or installed Argos models are opt-in.
 
-```bash
-cargo test --workspace
-```
+## Screen capture and OCR
 
-The default test suite does not require a running Wayland session, `slurp`, `grim`, Tesseract, ImageMagick, Python, or installed translation models. External command execution is covered with small test executables.
+The capture API starts `slurp`, passes its selected geometry to `grim`, and keeps the returned PNG bytes in memory. It does not invoke a shell or write a temporary screenshot file.
 
-## Screen Capture
-
-The `raven-capture` crate provides an interactive Wayland region capture API. It runs `slurp` to select a rectangle and passes the returned geometry directly to `grim`. The PNG bytes are kept in memory; no shell command or temporary screenshot file is used.
-
-## OCR
-
-The `raven-ocr` crate supports both image paths and encoded image bytes. For in-memory images, the bytes are sent to Tesseract using its `stdin` input mode. The command-line interface supports `stdin` as the input image source and `stdout` as the output destination.
-
-```rust
-use raven_ocr::{extract_text_from_bytes, OcrLanguage};
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let png_bytes = std::fs::read("/tmp/raven-region.png")?;
-    let text = extract_text_from_bytes(
-        &png_bytes,
-        &[OcrLanguage::English, OcrLanguage::Persian],
-    )?;
-
-    println!("{text}");
-    Ok(())
-}
-```
-
-## End-to-end Region Recognition
-
-The `raven-core` crate combines screen capture and OCR behind one API:
+The core API combines capture and OCR:
 
 ```rust
 use raven_core::{recognize_region, OcrLanguage};
@@ -115,16 +83,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-For custom executable locations or tests, use `recognize_region_with_config` with explicit `CaptureConfig` and `OcrConfig` values.
+This call requires a running Wayland session and the capture/OCR tools listed above. For custom executable paths or deterministic tests, use `recognize_region_with_config` with explicit `CaptureConfig` and `OcrConfig` values.
 
-The current capture backend is Wayland-only. Other desktop backends can be added behind the same crate boundary later.
+For OCR from an existing image file or PNG bytes, see the API examples in [Architecture](docs/architecture.md).
 
 ## Running Argos integration tests
 
-The Argos integration tests are ignored by default because they require a local Python environment and installed language models. Set the following variables to run them:
+Argos integration tests are ignored by default because they require a local Python environment and installed language models. Set:
 
-- `RAVEN_ARGOS_PYTHON` — path to the Python interpreter containing `argostranslate` (optional; defaults to `python3`).
-- `RAVEN_ARGOS_DIR` — Argos data root. The directory should contain the `data`, `cache`, and `config` directories used by the engine.
+- `RAVEN_ARGOS_PYTHON`: Python interpreter containing `argostranslate` (defaults to `python3`).
+- `RAVEN_ARGOS_DIR`: Argos data root containing the engine's `data`, `cache`, and `config` directories.
 
 Then run:
 
@@ -134,7 +102,7 @@ RAVEN_ARGOS_DIR=/path/to/argos-data \
 cargo test -p raven-translation --test argos -- --ignored
 ```
 
-The two input-validation tests remain part of the normal test suite and do not launch Python.
+The two input-validation tests remain part of the normal test suite and do not launch Python. The mock bridge tests also run without installed Argos models.
 
 ## Translation API
 
@@ -162,11 +130,9 @@ The `raven-core` crate re-exports the engine types and provides an async `transl
 | Argos Translate | Offline | Local translation without an external translation API |
 | LibreTranslate | Online | Translation through a LibreTranslate-compatible server |
 
-## Development Status
+## Development status
 
-Raven Translate is experimental and under active development. Features, architecture, and APIs may change.
-
-Contributions, suggestions, and bug reports are welcome.
+This project is experimental. Public APIs and crate boundaries may change as the application workflow is completed. Contributions, bug reports, and focused improvements are welcome.
 
 ## License
 
