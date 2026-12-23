@@ -102,7 +102,14 @@ RAVEN_ARGOS_DIR=/path/to/argos-data \
 cargo test -p raven-translation --test argos -- --ignored
 ```
 
-The mock bridge tests run as part of the normal test suite and do not need Argos models.
+The two input-validation tests remain part of the normal test suite and do not launch Python. The mock bridge tests also run without installed Argos models.
+
+## Translation Engines
+
+| Engine | Type | Description |
+| --- | --- | --- |
+| Argos Translate | Offline | Local translation without an external translation API |
+| LibreTranslate | Online | Translation through a LibreTranslate-compatible server |
 
 ## Development status
 
