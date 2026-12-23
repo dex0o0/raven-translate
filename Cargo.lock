@@ -795,9 +795,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "raven-capture"
+version = "0.1.0"
+
+[[package]]
 name = "raven-core"
 version = "0.1.0"
 dependencies = [
+ "raven-capture",
  "raven-ocr",
 ]
 
