@@ -290,6 +290,9 @@ mod tests {
 
         let result = result.expect("the complete pipeline should succeed");
         assert_eq!(result.recognized_text, "recognized words");
-        assert_eq!(result.translation.translated_text, "recognized words translated to fa");
+        assert_eq!(
+            result.translation.translated_text,
+            "recognized words translated to fa"
+        );
     }
 }
