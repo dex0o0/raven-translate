@@ -26,7 +26,7 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 | `raven-capture` | Wayland region selection and PNG capture using `slurp` and `grim`. |
 | `raven-ocr` | Tesseract-based OCR for image paths and in-memory image bytes. |
 | `raven-translation` | Shared translation types and Argos / LibreTranslate engines. |
-| `raven-core` | Public API that composes capture and OCR; translation facade integration is being added separately. |
+| `raven-core` | Public API for composing screen capture and OCR; translation engines remain independently usable through `raven-translation`. |
 | `raven-overlay` | Reserved for translated-text presentation. |
 | `raven-settings` | Reserved for application configuration. |
 
