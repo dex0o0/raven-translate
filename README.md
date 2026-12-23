@@ -12,7 +12,8 @@ The project is built as a modular Rust workspace, with separate crates for scree
 ## Features
 
 - **Screen Capture** — Select a screen region on Wayland using `slurp` and capture it with `grim`.
-- **Screen OCR** — Extract text from captured images using Tesseract.
+- **In-memory OCR** — Send captured PNG bytes directly to Tesseract through standard input, without creating an intermediate image file.
+- **One-call Region Recognition** — Capture a selected screen region and extract its text through the `raven-core` API.
 - **Multiple Translation Engines** — Support for offline and online translation backends.
 - **Offline Translation** — Integration with Argos Translate.
 - **Online Translation** — Translation through a LibreTranslate-compatible server.
@@ -45,7 +46,7 @@ raven-translate/
 - Stable Rust toolchain
 - A Wayland compositor with the required capture protocols
 - `slurp` and `grim` available in `PATH` for region capture
-- Tesseract OCR (for OCR operations)
+- Tesseract OCR with the required language data (for OCR operations)
 - Python 3 and Argos Translate (for the offline Argos engine)
 - A LibreTranslate-compatible server (for online translation)
 
@@ -71,25 +72,52 @@ Run the automated tests:
 cargo test --workspace
 ```
 
-The default test suite does not require a running Wayland session, `slurp`, `grim`, Tesseract, ImageMagick, Python, or installed translation models.
+The default test suite does not require a running Wayland session, `slurp`, `grim`, Tesseract, ImageMagick, Python, or installed translation models. External command execution is covered with small test executables.
 
 ## Screen Capture
 
 The `raven-capture` crate provides an interactive Wayland region capture API. It runs `slurp` to select a rectangle and passes the returned geometry directly to `grim`. The PNG bytes are kept in memory; no shell command or temporary screenshot file is used.
 
+## OCR
+
+The `raven-ocr` crate supports both image paths and encoded image bytes. For in-memory images, the bytes are sent to Tesseract using its `stdin` input mode. The command-line interface supports `stdin` as the input image source and `stdout` as the output destination.
+
 ```rust
-use raven_capture::capture_region;
+use raven_ocr::{extract_text_from_bytes, OcrLanguage};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let image = capture_region()?;
-    std::fs::write("/tmp/raven-region.png", image.as_png_bytes())?;
+    let png_bytes = std::fs::read("/tmp/raven-region.png")?;
+    let text = extract_text_from_bytes(
+        &png_bytes,
+        &[OcrLanguage::English, OcrLanguage::Persian],
+    )?;
+
+    println!("{text}");
     Ok(())
 }
 ```
 
-The default configuration expects the executables to be named `slurp` and `grim`. Use `CaptureConfig::new(slurp_path, grim_path)` and `capture_region_with_config` to provide explicit executable paths.
+## End-to-end Region Recognition
 
-The capture backend is currently Wayland-only. Other desktop backends can be added behind the same crate boundary later.
+The `raven-core` crate combines screen capture and OCR behind one API:
+
+```rust
+use raven_core::{recognize_region, OcrLanguage};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let text = recognize_region(&[
+        OcrLanguage::English,
+        OcrLanguage::Persian,
+    ])?;
+
+    println!("{text}");
+    Ok(())
+}
+```
+
+For custom executable locations or tests, use `recognize_region_with_config` with explicit `CaptureConfig` and `OcrConfig` values.
+
+The current capture backend is Wayland-only. Other desktop backends can be added behind the same crate boundary later.
 
 ## Running Argos integration tests
 
