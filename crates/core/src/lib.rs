@@ -129,10 +129,7 @@ mod tests {
         let grim = test_dir.join("grim");
         let tesseract = test_dir.join("tesseract");
 
-        write_executable(
-            &slurp,
-            "#!/bin/sh\nprintf '%s\\n' '12,34 56x78'\n",
-        );
+        write_executable(&slurp, "#!/bin/sh\nprintf '%s\\n' '12,34 56x78'\n");
         write_executable(
             &grim,
             r#"#!/bin/sh
@@ -188,7 +185,10 @@ printf 'recognized region text\n'
         let grim = test_dir.join("grim");
         let tesseract = test_dir.join("tesseract");
 
-        write_executable(&slurp, "#!/bin/sh\necho 'selection cancelled' >&2\nexit 1\n");
+        write_executable(
+            &slurp,
+            "#!/bin/sh\necho 'selection cancelled' >&2\nexit 1\n",
+        );
         write_executable(&grim, "#!/bin/sh\nexit 0\n");
         write_executable(&tesseract, "#!/bin/sh\nexit 0\n");
 
