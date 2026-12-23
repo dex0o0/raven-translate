@@ -1,4 +1,3 @@
-
 [package]
 name = "raven-core"
 version.workspace = true
@@ -6,4 +5,5 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+raven-capture = { path = "../capture" }
 raven-ocr = { path = "../ocr" }
