@@ -1,5 +1,5 @@
 pub mod engines;
-pub use engines::ArgosEngine;
+pub use engines::{ArgosEngine, LibreTranslateEngine};
 use std::fmt;
 use std::future::Future;
 
