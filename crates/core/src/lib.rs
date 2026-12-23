@@ -193,3 +193,103 @@ pub async fn translate_region_with_config<E: TranslationEngine>(
         translation,
     })
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::{
+        fs,
+        future::Future,
+        os::unix::fs::PermissionsExt,
+        sync::atomic::{AtomicU64, Ordering},
+        task::{Context, Poll, Waker},
+    };
+
+    static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    struct MockEngine;
+
+    impl TranslationEngine for MockEngine {
+        fn translate(
+            &self,
+            request: &TranslationRequest,
+        ) -> impl Future<Output = Result<TranslationResponse, TranslationError>> + Send {
+            let translated_text = format!(
+                "{} translated to {}",
+                request.text,
+                request.target_language.code().unwrap()
+            );
+
+            async move {
+                Ok(TranslationResponse {
+                    translated_text,
+                    detected_source_language: None,
+                })
+            }
+        }
+
+        fn name(&self) -> &'static str {
+            "mock"
+        }
+    }
+
+    fn block_on<F: Future>(future: F) -> F::Output {
+        let mut future = Box::pin(future);
+        let waker = Waker::noop();
+        let mut context = Context::from_waker(waker);
+
+        loop {
+            if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
+                return output;
+            }
+        }
+    }
+
+    fn make_executable(path: &std::path::Path, contents: &str) {
+        fs::write(path, contents).unwrap();
+        let mut permissions = fs::metadata(path).unwrap().permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(path, permissions).unwrap();
+    }
+
+    #[test]
+    fn captures_recognizes_and_translates_with_independent_language_settings() {
+        let test_dir = std::env::temp_dir().join(format!(
+            "raven-core-pipeline-{}-{}",
+            std::process::id(),
+            TEST_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&test_dir).unwrap();
+
+        let slurp = test_dir.join("slurp");
+        let grim = test_dir.join("grim");
+        let tesseract = test_dir.join("tesseract");
+
+        make_executable(&slurp, "#!/bin/sh\nprintf '0,0 10x10\\n'\n");
+        make_executable(&grim, "#!/bin/sh\nprintf '\\211PNG\\r\\n\\032\\n'\n");
+        make_executable(
+            &tesseract,
+            "#!/bin/sh\ncat >/dev/null\nprintf 'recognized words\\n'\n",
+        );
+
+        let request = RegionTranslationRequest::new(
+            vec![OcrLanguage::English, OcrLanguage::Persian],
+            Language::English,
+            Language::Persian,
+        )
+        .with_ocr_mode(PageSegmentationMode::SingleBlock);
+
+        let result = block_on(translate_region_with_config(
+            &MockEngine,
+            &request,
+            &CaptureConfig::new(slurp, grim),
+            &OcrConfig::new(tesseract),
+        ));
+
+        let _ = fs::remove_dir_all(&test_dir);
+
+        let result = result.expect("the complete pipeline should succeed");
+        assert_eq!(result.recognized_text, "recognized words");
+        assert_eq!(result.translation.translated_text, "recognized words translated to fa");
+    }
+}
