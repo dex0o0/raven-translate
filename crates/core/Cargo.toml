@@ -7,3 +7,4 @@ license.workspace = true
 [dependencies]
 raven-capture = { path = "../capture" }
 raven-ocr = { path = "../ocr" }
+raven-translation = { path = "../translation" }
