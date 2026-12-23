@@ -136,6 +136,25 @@ cargo test -p raven-translation --test argos -- --ignored
 
 The two input-validation tests remain part of the normal test suite and do not launch Python.
 
+## Translation API
+
+The `raven-translation` crate defines a shared `TranslationEngine` interface and request/response types. The offline `ArgosEngine` uses the Python bridge in `crates/translation/python/argos_bridge.py`. Configure it with the Python interpreter, bridge path, and Argos data root:
+
+```rust
+use raven_translation::{ArgosEngine, Language, TranslationEngine, TranslationRequest};
+
+let engine = ArgosEngine::new(
+    "python3",
+    concat!(env!("CARGO_MANIFEST_DIR"), "/python/argos_bridge.py"),
+    "/path/to/argos-data",
+);
+let request = TranslationRequest::new("Hello world", Language::English, Language::Persian);
+let response = futures_executor::block_on(engine.translate(&request))?;
+println!("{}", response.translated_text);
+```
+
+The `raven-core` crate re-exports the engine types and provides an async `translate_text` function, allowing application code to use any `TranslationEngine` without depending on a specific backend. The default test suite validates the Argos bridge protocol with a mock Python executable and does not require installed models.
+
 ## Translation Engines
 
 | Engine | Type | Description |
