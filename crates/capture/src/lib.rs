@@ -20,10 +20,7 @@ impl CaptureConfig {
     ///
     /// This is useful for custom installations and for tests that provide
     /// substitute executables.
-    pub fn new(
-        slurp_binary: impl Into<PathBuf>,
-        grim_binary: impl Into<PathBuf>,
-    ) -> Self {
+    pub fn new(slurp_binary: impl Into<PathBuf>, grim_binary: impl Into<PathBuf>) -> Self {
         Self {
             slurp_binary: slurp_binary.into(),
             grim_binary: grim_binary.into(),
@@ -58,20 +55,11 @@ impl CapturedImage {
 /// Errors returned while selecting or capturing a screen region.
 #[derive(Debug)]
 pub enum CaptureError {
-    CommandStart {
-        command: PathBuf,
-        source: io::Error,
-    },
-    SelectionFailed {
-        status: ExitStatus,
-        stderr: String,
-    },
+    CommandStart { command: PathBuf, source: io::Error },
+    SelectionFailed { status: ExitStatus, stderr: String },
     InvalidSelectionOutput(std::str::Utf8Error),
     EmptySelection,
-    CaptureFailed {
-        status: ExitStatus,
-        stderr: String,
-    },
+    CaptureFailed { status: ExitStatus, stderr: String },
     InvalidPng,
 }
 
@@ -119,9 +107,7 @@ pub fn capture_region() -> Result<CapturedImage, CaptureError> {
 }
 
 /// Captures a selected region using the supplied executable paths.
-pub fn capture_region_with_config(
-    config: &CaptureConfig,
-) -> Result<CapturedImage, CaptureError> {
+pub fn capture_region_with_config(config: &CaptureConfig) -> Result<CapturedImage, CaptureError> {
     let selection = Command::new(&config.slurp_binary)
         .output()
         .map_err(|source| CaptureError::CommandStart {
@@ -240,11 +226,7 @@ mod tests {
         let slurp = test_dir.join("slurp");
         let grim = test_dir.join("grim");
 
-        fs::write(
-            &slurp,
-            "#!/bin/sh\nprintf '%s\\n' '12,34 56x78'\n",
-        )
-        .unwrap();
+        fs::write(&slurp, "#!/bin/sh\nprintf '%s\\n' '12,34 56x78'\n").unwrap();
 
         fs::write(
             &grim,
