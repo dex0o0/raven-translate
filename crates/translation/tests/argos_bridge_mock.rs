@@ -39,9 +39,8 @@ fn engine_with_response(response: &str) -> (ArgosEngine, PathBuf) {
 
 #[test]
 fn parses_bridge_translation_response() {
-    let (engine, directory) = engine_with_response(
-        r#"{"translated_text":"سلام دنیا","detected_source_language":"en"}"#,
-    );
+    let (engine, directory) =
+        engine_with_response(r#"{"translated_text":"سلام دنیا","detected_source_language":"en"}"#);
     let request = TranslationRequest::new("Hello world", Language::English, Language::Persian);
 
     let result = block_on(engine.translate(&request));
@@ -54,9 +53,8 @@ fn parses_bridge_translation_response() {
 
 #[test]
 fn maps_missing_model_error() {
-    let (engine, directory) = engine_with_response(
-        r#"{"error":"model_not_installed","message":"en -> xx"}"#,
-    );
+    let (engine, directory) =
+        engine_with_response(r#"{"error":"model_not_installed","message":"en -> xx"}"#);
     let request = TranslationRequest::new(
         "Hello world",
         Language::English,
