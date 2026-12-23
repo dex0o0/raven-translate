@@ -196,21 +196,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn recognize_screen_text() {
-        let languages = [OcrLanguage::English, OcrLanguage::Persian];
+    fn rejects_empty_language_list_without_running_external_tools() {
+        let result = extract_text(Path::new("missing-image.png"), &[]);
 
-        let normal = extract_text(Path::new("/tmp/raven-compare.png"), &languages);
+        assert!(matches!(result, Err(OcrError::NoLanguagesSelected)));
+    }
 
-        let processed = extract_text_with_options(
-            Path::new("/tmp/raven-compare.png"),
-            &languages,
+    #[test]
+    fn default_options_disable_preprocessing() {
+        assert_eq!(
+            OcrOptions::default(),
             OcrOptions {
-                mode: PageSegmentationMode::SingleBlock,
-                preprocess: true,
-            },
+                mode: PageSegmentationMode::Auto,
+                preprocess: false,
+            }
         );
-
-        println!("--- Normal OCR ---\n{}", normal.unwrap());
-        println!("--- Processed OCR ---\n{}", processed.unwrap());
     }
 }
