@@ -248,11 +248,7 @@ pub fn extract_text_from_bytes(
     image_bytes: &[u8],
     languages: &[OcrLanguage],
 ) -> Result<String, OcrError> {
-    extract_text_from_bytes_with_mode(
-        image_bytes,
-        languages,
-        PageSegmentationMode::Auto,
-    )
+    extract_text_from_bytes_with_mode(image_bytes, languages, PageSegmentationMode::Auto)
 }
 
 /// Extracts text from encoded image bytes using the requested page segmentation mode.
@@ -261,12 +257,7 @@ pub fn extract_text_from_bytes_with_mode(
     languages: &[OcrLanguage],
     mode: PageSegmentationMode,
 ) -> Result<String, OcrError> {
-    extract_text_from_bytes_with_config(
-        image_bytes,
-        languages,
-        mode,
-        &OcrConfig::default(),
-    )
+    extract_text_from_bytes_with_config(image_bytes, languages, mode, &OcrConfig::default())
 }
 
 /// Extracts text from encoded image bytes using an explicit Tesseract executable.
@@ -314,7 +305,9 @@ pub fn extract_text_from_bytes_with_config(
         return Err(OcrError::InputWriteFailed(error));
     }
 
-    let output = child.wait_with_output().map_err(OcrError::OutputReadFailed)?;
+    let output = child
+        .wait_with_output()
+        .map_err(OcrError::OutputReadFailed)?;
 
     decode_tesseract_output(output)
 }
@@ -420,8 +413,11 @@ printf 'recognized text\n'
         fs::create_dir_all(&test_dir).unwrap();
 
         let tesseract = test_dir.join("tesseract");
-        fs::write(&tesseract, "#!/bin/sh\ncat >/dev/null\necho 'mock OCR failure' >&2\nexit 2\n")
-            .unwrap();
+        fs::write(
+            &tesseract,
+            "#!/bin/sh\ncat >/dev/null\necho 'mock OCR failure' >&2\nexit 2\n",
+        )
+        .unwrap();
 
         let mut permissions = fs::metadata(&tesseract).unwrap().permissions();
         permissions.set_mode(0o755);
