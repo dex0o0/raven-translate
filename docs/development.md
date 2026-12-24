@@ -121,8 +121,7 @@ The example is not currently shipped in the repository by default; the command w
 ## Displaying a translation overlay
 
 The `raven-overlay` crate uses a native GTK4 window for presentation.
-Install YAD using your distribution's package manager, then pass the selected
-region geometry returned by `RegionTranslationResult`:
+Pass the selected region geometry returned by `RegionTranslationResult`:
 
 ```rust
 use raven_overlay::show_overlay;
