@@ -795,10 +795,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "raven-capture"
-version = "0.1.0"
-
-[[package]]
 name = "raven-app"
 version = "0.1.0"
 dependencies = [
@@ -806,6 +802,10 @@ dependencies = [
  "raven-overlay",
  "tokio",
 ]
+
+[[package]]
+name = "raven-capture"
+version = "0.1.0"
 
 [[package]]
 name = "raven-core"
