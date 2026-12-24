@@ -17,7 +17,7 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 - **In-memory OCR:** pass captured PNG bytes to Tesseract through standard input, avoiding an intermediate screenshot file.
 - **Core recognition and translation APIs:** capture a selected region, recognize its text, and translate it through one `raven-core` call.
 - **Translation backends:** an offline Argos Translate bridge and a LibreTranslate-compatible HTTP backend.
-- **Translation overlay:** display translated text in an native GTK4 window with copy, close, scrolling, and automatic timeout.
+- **Translation overlay:** display translated text in a native GTK4 window with copy, close, scrolling, and automatic timeout.
 - **CLI application:** run the full capture → OCR → translation → overlay workflow with the `raven-translate` command.
 - **Graphical settings editor:** configure translation, OCR, backend paths, and overlay preferences through a native GTK4 settings window.
 - **Persistent settings:** a shared AppSettings model with XDG-aware JSON storage, used by both the CLI and graphical editor.
@@ -43,8 +43,7 @@ More detail: [Architecture](docs/architecture.md), [Development guide](docs/deve
 - A Linux Wayland session for interactive region capture.
 - `slurp` and `grim` available in `PATH`.
 - Tesseract OCR and the language data for the languages you want to recognize.
-- GTK4 development libraries for the graphical settings editor.
-- GTK4 development libraries for the native translation overlay.
+- GTK4 development libraries for the graphical settings editor and translation overlay.
 - Python 3 and the `argostranslate` package only when using the Argos backend.
 - An Argos data directory containing the required installed language models, configured with `--argos-dir` or `RAVEN_ARGOS_DIR`.
 - Access to a LibreTranslate-compatible server only when using that backend.
