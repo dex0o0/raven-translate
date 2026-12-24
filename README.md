@@ -78,9 +78,9 @@ Install YAD, then open the settings window:
 cargo run -p raven-app --bin raven-config
 ```
 
-The editor uses a two-column layout with grouped Translation, OCR, Backend, and Overlay sections. Source and target languages are selected from non-editable dropdowns with language names and codes; automatic source detection is available for LibreTranslate. OCR languages are independent English/Persian toggles instead of a typed `eng+fas` string.
+The editor is split into four real YAD notebook tabs: **Translation**, **OCR**, **Backend**, and **Overlay**. Source and target languages use non-editable dropdowns with language names and codes; automatic source detection is available for LibreTranslate. OCR languages are independent English/Persian toggles instead of a typed `eng+fas` string.
 
-Argos model storage and the LibreTranslate server URL are separate because they configure different engines; only the selected engine uses its matching backend setting. Less common Argos Python and bridge overrides are tucked into **Advanced**. Overlay visibility and its width/height remain together in one section.
+The **Backend** tab keeps the Argos model folder, LibreTranslate URL, Python interpreter, and optional bridge script together. These are distinct engine settings, not duplicates. The **Overlay** tab contains visibility and independent width/height controls. Compact GTK styling and a smaller window keep the controls from dominating the editor.
 
 **Save changes** updates the same XDG configuration file used by `raven`; **Restore defaults** only resets the form until you save. The available language list is a picker, not a guarantee that every language pair exists in the selected Argos models or LibreTranslate server.
 
