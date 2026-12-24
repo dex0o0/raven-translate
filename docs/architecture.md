@@ -17,14 +17,14 @@ The currently implemented application path is:
 9. `raven-app` prints the recognized and translated text and optionally invokes `raven-overlay`.
 10. `raven-overlay` passes the translated text to YAD and positions an always-on-top window below the selected screen region.
 
-The separate `raven-config` binary presents the shared settings in a styled
-GTK4 notebook with Translation, OCR, Backend, and Overlay tabs, then saves them
-with `raven-settings`. Language choices are non-editable name/code dropdowns;
-OCR languages are independent toggles. Argos execution paths and the
-LibreTranslate endpoint are grouped in the Backend tab. Because YAD embeds tab
-processes with GTK's X11-only `GtkPlug`/`GtkSocket` widgets, the notebook and
-plug processes select the X11 backend (XWayland on Wayland sessions). The main
-`raven` binary reads those same preferences on its next run.
+The separate `raven-config` binary presents the shared settings in a native
+GTK4 window with Translation, OCR, Backend, and Overlay tabs, then saves them
+with `raven-settings`. Language and OCR-mode selectors use compact GTK4
+`DropDown` widgets; file and folder fields open native chooser dialogs. OCR
+languages are independent toggles. Argos execution paths and the
+LibreTranslate endpoint are grouped in the Backend tab. The settings editor
+runs directly on Wayland or X11 without YAD notebook embedding or XWayland.
+The main `raven` binary reads those same preferences on its next run.
 
 No shell is used for the capture commands, and the screen capture pipeline does not create a temporary image file. The CLI materializes the embedded Argos bridge script in the system temporary directory only when Argos is selected and no custom bridge path is configured.
 
@@ -34,7 +34,7 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 
 - Provides the runnable `raven` and `raven-config` binaries.
 - The `raven` binary loads persistent preferences from `raven-settings` and applies environment/CLI overrides.
-- The `raven-config` binary provides a compact, four-tab YAD notebook with language dropdowns, OCR toggles, backend settings, and overlay preferences. Its notebook and tab plug processes use the GTK X11 backend so the XEmbed-based tabs work through XWayland on Wayland sessions.
+- The `raven-config` binary provides a compact, four-tab GTK4 settings window with language dropdowns, OCR toggles, backend settings, and overlay preferences.
 - Parses source/target languages, OCR languages, OCR mode, engine selection, and backend configuration.
 - Saves effective non-secret CLI preferences when `--save-settings` is requested.
 - Creates the selected translation engine and calls the core pipeline.
