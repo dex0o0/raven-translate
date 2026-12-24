@@ -31,8 +31,8 @@ OPTIONS:
     --argos-python <PATH>       Python interpreter (default: python3)
     --argos-bridge <PATH>       Use an external bridge script instead of the embedded script
     --libretranslate-url <URL>  LibreTranslate server base URL
-    --overlay-width <PX>        Overlay width in pixels (default: 960)
-    --overlay-height <PX>       Overlay height in pixels (default: 640)
+    --overlay-width <PX>        Overlay width in pixels (default: 480)
+    --overlay-height <PX>       Overlay height in pixels (default: 160)
     --no-overlay                Print the result without opening a YAD window
     -h, --help                  Print this help
 
@@ -93,8 +93,8 @@ impl Options {
         let mut libretranslate_url = env::var("RAVEN_LIBRETRANSLATE_URL").ok();
         let libretranslate_api_key = env::var("RAVEN_LIBRETRANSLATE_API_KEY").ok();
         let mut show_overlay = true;
-        let mut overlay_width = 960;
-        let mut overlay_height = 640;
+        let mut overlay_width = 480;
+        let mut overlay_height = 160;
 
         let mut index = 0;
         while index < args.len() {
@@ -402,6 +402,8 @@ mod tests {
         );
         assert_eq!(options.engine, EngineChoice::Argos);
         assert!(!options.show_overlay);
+        assert_eq!(options.overlay_width, 480);
+        assert_eq!(options.overlay_height, 160);
     }
 
     #[test]

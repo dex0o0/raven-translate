@@ -359,9 +359,10 @@ mod tests {
         ));
         fs::create_dir_all(&test_dir).unwrap();
 
+        let script = test_dir.join("tesseract.tmp");
         let tesseract = test_dir.join("tesseract");
         fs::write(
-            &tesseract,
+            &script,
             r#"#!/bin/sh
 [ "$#" -eq 6 ] || exit 41
 [ "$1" = "stdin" ] || exit 42
@@ -377,9 +378,10 @@ printf 'recognized text\n'
         )
         .unwrap();
 
-        let mut permissions = fs::metadata(&tesseract).unwrap().permissions();
+        let mut permissions = fs::metadata(&script).unwrap().permissions();
         permissions.set_mode(0o755);
-        fs::set_permissions(&tesseract, permissions).unwrap();
+        fs::set_permissions(&script, permissions).unwrap();
+        fs::rename(&script, &tesseract).unwrap();
 
         let config = OcrConfig::new(&tesseract);
         let result = extract_text_from_bytes_with_config(
