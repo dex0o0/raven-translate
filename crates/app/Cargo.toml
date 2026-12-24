@@ -17,3 +17,4 @@ raven-core = { path = "../core" }
 raven-overlay = { path = "../overlay" }
 raven-settings = { path = "../settings" }
 tokio = { version = "1", features = ["rt", "net", "time"] }
+gtk = { package = "gtk4", version = "0.10" }
