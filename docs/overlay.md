@@ -23,7 +23,7 @@ show_overlay(
 )?;
 ```
 
-The default overlay is 960×640 pixels, appears 12 pixels below the selected
+The default overlay is 480×160 pixels, appears 12 pixels below the selected
 region where the window system permits client positioning, stays above other
 windows, and closes after eight seconds. The CLI exposes `--overlay-width` and
 `--overlay-height` to adjust these dimensions per run.
