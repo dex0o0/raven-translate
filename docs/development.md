@@ -51,9 +51,9 @@ Before opening a pull request, run formatting, workspace checks, and tests. CI r
 The application binary is named `raven` and is provided by the `raven-app` crate. A complete Argos-based run is:
 
 ```bash
-cargo run -p raven-app -- \\
-  --source-language en \\
-  --target-language fa \\
+cargo run -p raven-app -- \
+  --source-language en \
+  --target-language fa \
   --argos-dir /path/to/argos-data
 ```
 
@@ -116,8 +116,8 @@ The real Argos integration test is ignored by default. Point it at the Python
 environment and Argos data directory:
 
 ```bash
-RAVEN_ARGOS_PYTHON=/path/to/python \\
-RAVEN_ARGOS_DIR=/path/to/argos-data \\
+RAVEN_ARGOS_PYTHON=/path/to/python \
+RAVEN_ARGOS_DIR=/path/to/argos-data \
 cargo test -p raven-translation --test argos -- --ignored
 ```
 
