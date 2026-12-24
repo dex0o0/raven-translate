@@ -219,7 +219,7 @@ mod tests {
             "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\ncat >/dev/null\nexit 252\n",
             arguments_path.display()
         );
-        fs::write(&yad, script).unwrap();
+        fs::write(&yad, &script).unwrap();
 
         let mut permissions = fs::metadata(&yad).unwrap().permissions();
         permissions.set_mode(0o755);
