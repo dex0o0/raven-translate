@@ -191,12 +191,20 @@ fn run_settings_notebook(settings: &AppSettings) -> io::Result<Output> {
                 "--field=OCR mode!Auto works well for most mixed screen content:CB",
             ],
             vec![
-                if settings.ocr_languages.iter().any(|value| value == "eng" || value == "en") {
+                if settings
+                    .ocr_languages
+                    .iter()
+                    .any(|value| value == "eng" || value == "en")
+                {
                     "TRUE".to_owned()
                 } else {
                     "FALSE".to_owned()
                 },
-                if settings.ocr_languages.iter().any(|value| value == "fas" || value == "fa") {
+                if settings
+                    .ocr_languages
+                    .iter()
+                    .any(|value| value == "fas" || value == "fa")
+                {
                     "TRUE".to_owned()
                 } else {
                     "FALSE".to_owned()
@@ -229,16 +237,19 @@ fn run_settings_notebook(settings: &AppSettings) -> io::Result<Output> {
                 "--field=Overlay height (px)!Height of the floating translation window:NUM",
             ],
             vec![
-                if settings.show_overlay { "TRUE" } else { "FALSE" }.to_owned(),
+                if settings.show_overlay {
+                    "TRUE"
+                } else {
+                    "FALSE"
+                }
+                .to_owned(),
                 format!("{}!1..4096!1", settings.overlay_width.clamp(1, 4096)),
                 format!("{}!1..4096!1", settings.overlay_height.clamp(1, 4096)),
             ],
         ),
     ];
 
-    for (index, (heading, description, fields, values)) in
-        specifications.iter().enumerate()
-    {
+    for (index, (heading, description, fields, values)) in specifications.iter().enumerate() {
         match spawn_form_tab(&key, index + 1, heading, description, fields, values) {
             Ok(child) => tabs.push(child),
             Err(error) => {
@@ -701,9 +712,15 @@ mod tests {
         assert_eq!(settings.target_language, "fa");
         assert_eq!(settings.ocr_languages, ["eng", "fas"]);
         assert_eq!(settings.argos_dir, Some(PathBuf::from("/opt/argos")));
-        assert_eq!(settings.libretranslate_url.as_deref(), Some("http://localhost:5000"));
+        assert_eq!(
+            settings.libretranslate_url.as_deref(),
+            Some("http://localhost:5000")
+        );
         assert_eq!(settings.argos_python, PathBuf::from("/custom/python"));
-        assert_eq!(settings.argos_bridge, Some(PathBuf::from("/custom/bridge.py")));
+        assert_eq!(
+            settings.argos_bridge,
+            Some(PathBuf::from("/custom/bridge.py"))
+        );
         assert_eq!(settings.overlay_width, 640);
         assert_eq!(settings.overlay_height, 240);
         assert!(settings.show_overlay);
