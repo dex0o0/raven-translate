@@ -71,3 +71,41 @@ The endpoint should be the server base URL; the engine sends requests to its `/t
 - Do not hard-code API keys in source code or commit them to the repository.
 - Both engines reject empty input and require a concrete target language.
 - Translation engine calls are asynchronous through the shared trait.
+
+
+## Capture → OCR → translation pipeline
+
+`raven-core` exposes an end-to-end region workflow through
+`translate_region` and `translate_region_with_config`. The request keeps
+Tesseract's recognition languages separate from the translation source and
+target languages:
+
+```rust
+use raven_core::{
+    Language, OcrLanguage, RegionTranslationRequest, translate_region,
+    ArgosEngine,
+};
+
+let request = RegionTranslationRequest::new(
+    vec![OcrLanguage::English, OcrLanguage::Persian],
+    Language::English,
+    Language::Persian,
+);
+
+let engine = ArgosEngine::new(
+    "python3",
+    "crates/translation/python/argos_bridge.py",
+    "/path/to/argos-data",
+);
+
+// From an async context:
+// let result = translate_region(&engine, &request).await?;
+// println!("OCR: {}", result.recognized_text);
+// println!("Translation: {}", result.translation.translated_text);
+```
+
+Both translation languages are caller-configurable. Use `Language::Auto` as
+the source only with a backend that supports automatic detection; Argos
+currently requires an explicit source language. The configurable variant also
+accepts custom `CaptureConfig` and `OcrConfig` values, which is useful for
+custom executable paths and tests.
