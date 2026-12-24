@@ -77,7 +77,8 @@ The editor uses four real YAD notebook tabs: **Translation**, **OCR**,
 **Backend**, and **Overlay**. Source and target languages are non-editable
 name/code dropdowns. OCR language selection uses individual English and
 Persian checkboxes, and the OCR mode is a dropdown. GTK control padding and
-the window dimensions are tuned for a more compact layout.
+the window dimensions are tuned for a more compact layout. Tab/button icons
+and long field hover tooltips are intentionally omitted.
 
 The Backend tab keeps the Argos model directory, LibreTranslate URL, Python
 interpreter, and optional external bridge path together. These are separate
