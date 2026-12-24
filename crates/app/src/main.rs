@@ -11,8 +11,7 @@ use raven_core::{
 };
 use raven_overlay::show_overlay;
 
-const ARGOS_BRIDGE_SCRIPT: &str =
-    include_str!("../../translation/python/argos_bridge.py");
+const ARGOS_BRIDGE_SCRIPT: &str = include_str!("../../translation/python/argos_bridge.py");
 
 const HELP: &str = "\
 Raven Translate
@@ -98,16 +97,12 @@ impl Options {
 
             match flag {
                 "--source-language" => {
-                    source_language = Some(parse_language(
-                        take_value(args, &mut index, flag)?,
-                        true,
-                    )?);
+                    source_language =
+                        Some(parse_language(take_value(args, &mut index, flag)?, true)?);
                 }
                 "--target-language" => {
-                    target_language = Some(parse_language(
-                        take_value(args, &mut index, flag)?,
-                        false,
-                    )?);
+                    target_language =
+                        Some(parse_language(take_value(args, &mut index, flag)?, false)?);
                 }
                 "--ocr-languages" => {
                     ocr_languages = parse_ocr_languages(take_value(args, &mut index, flag)?)?;
@@ -173,11 +168,7 @@ impl Options {
     }
 }
 
-fn take_value<'a>(
-    args: &'a [String],
-    index: &mut usize,
-    flag: &str,
-) -> Result<&'a str, CliError> {
+fn take_value<'a>(args: &'a [String], index: &mut usize, flag: &str) -> Result<&'a str, CliError> {
     let value = args
         .get(*index)
         .ok_or_else(|| CliError(format!("missing value for {flag}")))?;
@@ -254,10 +245,7 @@ fn resolve_argos_bridge(
         return Ok((path.to_owned(), None));
     }
 
-    let path = env::temp_dir().join(format!(
-        "raven-argos-bridge-{}.py",
-        std::process::id()
-    ));
+    let path = env::temp_dir().join(format!("raven-argos-bridge-{}.py", std::process::id()));
     std::fs::write(&path, ARGOS_BRIDGE_SCRIPT)?;
     Ok((path.clone(), Some(EmbeddedBridge(path))))
 }
@@ -278,16 +266,10 @@ async fn run_with_engine<E: TranslationEngine>(
     let result = translate_region(engine, &request).await?;
 
     println!("Recognized text:\n{}\n", result.recognized_text);
-    println!(
-        "Translated text:\n{}",
-        result.translation.translated_text
-    );
+    println!("Translated text:\n{}", result.translation.translated_text);
 
     if options.show_overlay {
-        show_overlay(
-            &result.translation.translated_text,
-            &result.region_geometry,
-        )?;
+        show_overlay(&result.translation.translated_text, &result.region_geometry)?;
     }
 
     Ok(())
@@ -316,22 +298,18 @@ fn run() -> Result<(), Box<dyn Error>> {
                         .to_owned(),
                 )
             })?;
-            let (bridge, _bridge_guard) =
-                resolve_argos_bridge(options.argos_bridge.as_deref())?;
+            let (bridge, _bridge_guard) = resolve_argos_bridge(options.argos_bridge.as_deref())?;
             let engine = ArgosEngine::new(options.argos_python.clone(), bridge, argos_dir.clone());
             runtime.block_on(run_with_engine(&engine, &options))
         }
         EngineChoice::LibreTranslate => {
-            let endpoint = options
-                .libretranslate_url
-                .as_ref()
-                .ok_or_else(|| {
-                    CliError(
-                        "LibreTranslate URL is required; use --libretranslate-url or \
-                         RAVEN_LIBRETRANSLATE_URL"
-                            .to_owned(),
-                    )
-                })?;
+            let endpoint = options.libretranslate_url.as_ref().ok_or_else(|| {
+                CliError(
+                    "LibreTranslate URL is required; use --libretranslate-url or \
+                     RAVEN_LIBRETRANSLATE_URL"
+                        .to_owned(),
+                )
+            })?;
             let engine = LibreTranslateEngine::new(endpoint.clone());
             if let Some(api_key) = options.libretranslate_api_key.as_ref() {
                 let authenticated = engine.with_api_key(api_key.clone());
