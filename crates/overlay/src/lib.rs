@@ -1,181 +1,211 @@
-use std::{
-    io::{self, Write},
-    path::PathBuf,
-    process::{Command, Stdio},
-};
+use std::time::Duration;
 
-/// Configuration for the external YAD overlay window.
+use gtk::prelude::*;
+
+/// Configuration for the native GTK4 translation window.
 #[derive(Debug, Clone)]
 pub struct OverlayConfig {
-    yad_binary: PathBuf,
     timeout_seconds: u32,
     width: u32,
     height: u32,
-    vertical_offset: i32,
 }
 
 impl OverlayConfig {
-    /// Creates an overlay configuration using the given YAD executable.
-    pub fn new(yad_binary: impl Into<PathBuf>) -> Self {
-        Self {
-            yad_binary: yad_binary.into(),
-            timeout_seconds: 8,
-            width: 480,
-            height: 160,
-            vertical_offset: 12,
-        }
+    /// Creates a GTK4 overlay configuration with compact defaults.
+    pub fn new() -> Self {
+        Self::default()
     }
 
     /// Sets how long the overlay remains visible.
     pub fn with_timeout_seconds(mut self, seconds: u32) -> Self {
-        self.timeout_seconds = seconds;
+        self.timeout_seconds = seconds.max(1);
         self
     }
 
-    /// Sets the overlay window dimensions.
+    /// Sets the initial overlay dimensions.
     pub fn with_size(mut self, width: u32, height: u32) -> Self {
         self.width = width.max(1);
         self.height = height.max(1);
-        self
-    }
-
-    /// Sets the gap between the selected region and the overlay.
-    pub fn with_vertical_offset(mut self, offset: i32) -> Self {
-        self.vertical_offset = offset;
         self
     }
 }
 
 impl Default for OverlayConfig {
     fn default() -> Self {
-        Self::new("yad")
+        Self {
+            timeout_seconds: 8,
+            width: 480,
+            height: 160,
+        }
     }
 }
 
 /// Errors returned while displaying translated text.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OverlayError {
     EmptyText,
-    InvalidGeometry(String),
-    CommandStart(io::Error),
-    DisplayFailed {
-        status: std::process::ExitStatus,
-        stderr: String,
-    },
 }
 
 impl std::fmt::Display for OverlayError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::EmptyText => write!(f, "overlay text cannot be empty"),
-            Self::InvalidGeometry(value) => {
-                write!(f, "invalid slurp region geometry: {value}")
-            }
-            Self::CommandStart(error) => write!(f, "failed to start YAD: {error}"),
-            Self::DisplayFailed { status, stderr } => {
-                write!(f, "YAD overlay failed ({status}): {}", stderr.trim())
-            }
+            Self::EmptyText => f.write_str("overlay text cannot be empty"),
         }
     }
 }
 
-impl std::error::Error for OverlayError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::CommandStart(error) => Some(error),
-            _ => None,
-        }
-    }
-}
+impl std::error::Error for OverlayError {}
 
-/// Displays translated text below the selected screen region using YAD.
+/// Displays translated text in a native GTK4 window.
 ///
-/// YAD must be installed and available in PATH. The function waits until the
-/// overlay is closed or its configured timeout expires.
+/// The geometry argument is retained for API compatibility. GTK4 on Wayland
+/// does not permit clients to position top-level windows at arbitrary screen
+/// coordinates, so the compositor chooses the window position.
 pub fn show_overlay(text: &str, region_geometry: &str) -> Result<(), OverlayError> {
     show_overlay_with_config(text, region_geometry, &OverlayConfig::default())
 }
 
-/// Displays translated text with an explicit YAD configuration.
+/// Displays translated text with an explicit GTK4 overlay configuration.
+///
+/// The window is compact by default, resizable, scrollable, and provides Copy
+/// and Close actions. It closes automatically after the configured timeout.
 pub fn show_overlay_with_config(
     text: &str,
-    region_geometry: &str,
+    _region_geometry: &str,
     config: &OverlayConfig,
 ) -> Result<(), OverlayError> {
     if text.trim().is_empty() {
         return Err(OverlayError::EmptyText);
     }
 
-    let (x, y, _, region_height) = parse_geometry(region_geometry)?;
-    let y = y
-        .saturating_add(region_height.min(i32::MAX as u32) as i32)
-        .saturating_add(config.vertical_offset);
-    let width = format!("--width={}", config.width);
-    let height = format!("--height={}", config.height);
-    let position_x = format!("--posx={x}");
-    let position_y = format!("--posy={y}");
-    let timeout = format!("--timeout={}", config.timeout_seconds);
+    let application = gtk::Application::new(
+        Some("io.github.dex0o0.raventranslate.overlay"),
+        gtk::gio::ApplicationFlags::NON_UNIQUE,
+    );
+    let translated_text = text.to_owned();
+    let config = config.clone();
 
-    let mut child = Command::new(&config.yad_binary)
-        .args([
-            "--text-info",
-            "--wrap",
-            "--no-buttons",
-            "--undecorated",
-            "--on-top",
-            "--skip-taskbar",
-            &timeout,
-            &width,
-            &height,
-            &position_x,
-            &position_y,
-            "--title=Raven Translate",
-        ])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(OverlayError::CommandStart)?;
+    application.connect_activate(move |application| {
+        load_css();
 
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(text.as_bytes())
-            .map_err(|error| OverlayError::CommandStart(io::Error::other(error)))?;
-    }
+        let window = gtk::ApplicationWindow::builder()
+            .application(application)
+            .title("Raven Translate")
+            .default_width(config.width as i32)
+            .default_height(config.height as i32)
+            .resizable(true)
+            .decorated(false)
+            .build();
+        window.add_css_class("raven-overlay");
 
-    let output = child
-        .wait_with_output()
-        .map_err(OverlayError::CommandStart)?;
-    // YAD returns 70 when the timeout expires and 252 when the user closes
-    // the dialog with Escape or the window controls. Both are normal exits.
-    if !output.status.success() && !matches!(output.status.code(), Some(70 | 252)) {
-        return Err(OverlayError::DisplayFailed {
-            status: output.status,
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        root.set_margin_top(12);
+        root.set_margin_bottom(10);
+        root.set_margin_start(14);
+        root.set_margin_end(14);
+
+        let header = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let title = gtk::Label::new(Some("RAVEN TRANSLATE"));
+        title.set_halign(gtk::Align::Start);
+        title.set_hexpand(true);
+        title.add_css_class("overlay-title");
+        header.append(&title);
+
+        let text_view = gtk::TextView::new();
+        text_view.set_editable(false);
+        text_view.set_cursor_visible(false);
+        text_view.set_wrap_mode(gtk::WrapMode::WordChar);
+        text_view.set_left_margin(4);
+        text_view.set_right_margin(4);
+        text_view.set_top_margin(4);
+        text_view.set_bottom_margin(4);
+        text_view.buffer().set_text(&translated_text);
+
+        let scroller = gtk::ScrolledWindow::builder()
+            .hexpand(true)
+            .vexpand(true)
+            .child(&text_view)
+            .build();
+
+        let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        actions.set_halign(gtk::Align::End);
+
+        let copy = gtk::Button::with_label("Copy");
+        let close = gtk::Button::with_label("Close");
+        close.add_css_class("suggested-action");
+
+        let text_for_copy = translated_text.clone();
+        copy.connect_clicked(move |_| {
+            if let Some(display) = gtk::gdk::Display::default() {
+                display.clipboard().set_text(&text_for_copy);
+            }
         });
-    }
 
+        let window_for_close = window.clone();
+        close.connect_clicked(move |_| window_for_close.close());
+
+        actions.append(&copy);
+        actions.append(&close);
+
+        root.append(&header);
+        root.append(&scroller);
+        root.append(&actions);
+        window.set_child(Some(&root));
+        window.present();
+
+        let window_for_timeout = window.clone();
+        gtk::glib::timeout_add_local_once(
+            Duration::from_secs(config.timeout_seconds.max(1) as u64),
+            move || window_for_timeout.close(),
+        );
+    });
+
+    application.run();
     Ok(())
 }
 
-fn parse_geometry(value: &str) -> Result<(i32, i32, u32, u32), OverlayError> {
-    let invalid = || OverlayError::InvalidGeometry(value.to_owned());
-    let mut parts = value.split_whitespace();
-    let position = parts.next().ok_or_else(invalid)?;
-    let dimensions = parts.next().ok_or_else(invalid)?;
-    if parts.next().is_some() {
-        return Err(invalid());
+fn load_css() {
+    const CSS: &str = r#"
+        window.raven-overlay {
+            background: #0b1220;
+            color: #e5edf8;
+            border: 1px solid #344d69;
+            border-radius: 12px;
+        }
+        .raven-overlay label { color: #d5e2f2; }
+        .raven-overlay .overlay-title {
+            color: #67e8f9;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .raven-overlay textview,
+        .raven-overlay textview text {
+            background: #101a2a;
+            color: #eaf5ff;
+        }
+        .raven-overlay button {
+            background: #1b2b41;
+            color: #e5edf8;
+            border: 1px solid #344d69;
+            border-radius: 7px;
+            padding: 5px 14px;
+        }
+        .raven-overlay button:hover { background: #25415b; }
+        .raven-overlay button.suggested-action {
+            background: #155e75;
+            border-color: #0e7490;
+        }
+    "#;
+
+    let provider = gtk::CssProvider::new();
+    provider.load_from_data(CSS);
+    if let Some(display) = gtk::gdk::Display::default() {
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
     }
-
-    let (x, y) = position.split_once(',').ok_or_else(invalid)?;
-    let (width, height) = dimensions.split_once('x').ok_or_else(invalid)?;
-
-    Ok((
-        x.parse().map_err(|_| invalid())?,
-        y.parse().map_err(|_| invalid())?,
-        width.parse().map_err(|_| invalid())?,
-        height.parse().map_err(|_| invalid())?,
-    ))
 }
 
 #[cfg(test)]
@@ -183,79 +213,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_slurp_geometry() {
-        assert_eq!(parse_geometry("12,34 560x240").unwrap(), (12, 34, 560, 240));
+    fn defaults_use_a_compact_window_and_short_timeout() {
+        let config = OverlayConfig::default();
+
+        assert_eq!(config.width, 480);
+        assert_eq!(config.height, 160);
+        assert_eq!(config.timeout_seconds, 8);
     }
 
     #[test]
-    fn rejects_malformed_geometry() {
-        assert!(matches!(
-            parse_geometry("not geometry"),
-            Err(OverlayError::InvalidGeometry(_))
-        ));
-    }
+    fn custom_dimensions_and_timeout_are_clamped_to_positive_values() {
+        let config = OverlayConfig::new()
+            .with_size(0, 0)
+            .with_timeout_seconds(0);
 
-    #[cfg(unix)]
-    #[test]
-    fn passes_explicit_window_size_and_accepts_normal_yad_close_codes() {
-        use std::{
-            fs,
-            os::unix::fs::PermissionsExt,
-            sync::atomic::{AtomicU64, Ordering},
-        };
-
-        static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
-
-        let directory = std::env::temp_dir().join(format!(
-            "raven-overlay-test-{}-{}",
-            std::process::id(),
-            TEST_COUNTER.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&directory).unwrap();
-
-        let yad = directory.join("yad");
-        let arguments_path = directory.join("arguments");
-        let script = format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\ncat >/dev/null\nexit 252\n",
-            arguments_path.display()
-        );
-        fs::write(&yad, &script).unwrap();
-
-        let mut permissions = fs::metadata(&yad).unwrap().permissions();
-        permissions.set_mode(0o755);
-        fs::set_permissions(&yad, permissions).unwrap();
-
-        let config = OverlayConfig::new(&yad)
-            .with_size(960, 640)
-            .with_vertical_offset(10);
-
-        show_overlay_with_config("translated text", "100,200 300x400", &config).unwrap();
-
-        let arguments = fs::read_to_string(&arguments_path).unwrap();
-        for expected in ["--width=960", "--height=640", "--posx=100", "--posy=610"] {
-            assert!(
-                arguments.lines().any(|argument| argument == expected),
-                "missing YAD argument: {expected}"
-            );
-        }
-        assert!(!arguments.contains("--geometry="));
-
-        let timeout_script = script.replace("exit 252", "exit 70");
-        fs::write(&yad, timeout_script).unwrap();
-        show_overlay_with_config("translated text", "100,200 300x400", &config).unwrap();
-
-        assert_eq!(OverlayConfig::default().width, 480);
-        assert_eq!(OverlayConfig::default().height, 160);
-
-        let _ = fs::remove_dir_all(&directory);
+        assert_eq!(config.width, 1);
+        assert_eq!(config.height, 1);
+        assert_eq!(config.timeout_seconds, 1);
     }
 
     #[test]
-    fn rejects_empty_overlay_text_before_spawning() {
-        let error =
-            show_overlay_with_config("  ", "0,0 100x100", &OverlayConfig::new("missing-yad"))
-                .unwrap_err();
+    fn rejects_empty_overlay_text_before_initializing_gtk() {
+        let error = show_overlay_with_config("  ", "", &OverlayConfig::default()).unwrap_err();
 
-        assert!(matches!(error, OverlayError::EmptyText));
+        assert_eq!(error, OverlayError::EmptyText);
     }
 }
