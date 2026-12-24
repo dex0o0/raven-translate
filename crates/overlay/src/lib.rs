@@ -139,12 +139,14 @@ pub fn show_overlay_with_config(
         .map_err(OverlayError::CommandStart)?;
 
     if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(text.as_bytes()).map_err(|error| {
-            OverlayError::CommandStart(io::Error::other(error))
-        })?;
+        stdin
+            .write_all(text.as_bytes())
+            .map_err(|error| OverlayError::CommandStart(io::Error::other(error)))?;
     }
 
-    let output = child.wait_with_output().map_err(OverlayError::CommandStart)?;
+    let output = child
+        .wait_with_output()
+        .map_err(OverlayError::CommandStart)?;
     if !output.status.success() {
         return Err(OverlayError::DisplayFailed {
             status: output.status,
@@ -208,12 +210,9 @@ mod tests {
 
     #[test]
     fn rejects_empty_overlay_text_before_spawning() {
-        let error = show_overlay_with_config(
-            "  ",
-            "0,0 100x100",
-            &OverlayConfig::new("missing-yad"),
-        )
-        .unwrap_err();
+        let error =
+            show_overlay_with_config("  ", "0,0 100x100", &OverlayConfig::new("missing-yad"))
+                .unwrap_err();
 
         assert!(matches!(error, OverlayError::EmptyText));
     }
