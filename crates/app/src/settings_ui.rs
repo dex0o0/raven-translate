@@ -1,24 +1,51 @@
 use std::path::PathBuf;
 
 use gtk::prelude::*;
-use gtk::{Application, ApplicationWindow, Button, CheckButton, DropDown, Entry, FileChooserAction, FileChooserNative, Grid, Label, Notebook, Orientation, SpinButton};
+use gtk::{
+    Application, ApplicationWindow, Button, CheckButton, DropDown, Entry, FileChooserAction,
+    FileChooserNative, Grid, Label, Notebook, Orientation, SpinButton,
+};
 use raven_settings::AppSettings;
 
 const APP_ID: &str = "io.github.dex0o0.raventranslate.settings";
 
 const LANGUAGES: &[(&str, &str)] = &[
-    ("English", "en"), ("Persian", "fa"), ("Arabic", "ar"),
-    ("Bengali", "bn"), ("Bulgarian", "bg"), ("Chinese", "zh"),
-    ("Croatian", "hr"), ("Czech", "cs"), ("Danish", "da"),
-    ("Dutch", "nl"), ("Finnish", "fi"), ("French", "fr"),
-    ("German", "de"), ("Greek", "el"), ("Hebrew", "he"),
-    ("Hindi", "hi"), ("Hungarian", "hu"), ("Indonesian", "id"),
-    ("Italian", "it"), ("Japanese", "ja"), ("Korean", "ko"),
-    ("Malay", "ms"), ("Norwegian", "no"), ("Polish", "pl"),
-    ("Portuguese", "pt"), ("Romanian", "ro"), ("Russian", "ru"),
-    ("Serbian", "sr"), ("Spanish", "es"), ("Swahili", "sw"),
-    ("Swedish", "sv"), ("Tamil", "ta"), ("Thai", "th"),
-    ("Turkish", "tr"), ("Ukrainian", "uk"), ("Urdu", "ur"),
+    ("English", "en"),
+    ("Persian", "fa"),
+    ("Arabic", "ar"),
+    ("Bengali", "bn"),
+    ("Bulgarian", "bg"),
+    ("Chinese", "zh"),
+    ("Croatian", "hr"),
+    ("Czech", "cs"),
+    ("Danish", "da"),
+    ("Dutch", "nl"),
+    ("Finnish", "fi"),
+    ("French", "fr"),
+    ("German", "de"),
+    ("Greek", "el"),
+    ("Hebrew", "he"),
+    ("Hindi", "hi"),
+    ("Hungarian", "hu"),
+    ("Indonesian", "id"),
+    ("Italian", "it"),
+    ("Japanese", "ja"),
+    ("Korean", "ko"),
+    ("Malay", "ms"),
+    ("Norwegian", "no"),
+    ("Polish", "pl"),
+    ("Portuguese", "pt"),
+    ("Romanian", "ro"),
+    ("Russian", "ru"),
+    ("Serbian", "sr"),
+    ("Spanish", "es"),
+    ("Swahili", "sw"),
+    ("Swedish", "sv"),
+    ("Tamil", "ta"),
+    ("Thai", "th"),
+    ("Turkish", "tr"),
+    ("Ukrainian", "uk"),
+    ("Urdu", "ur"),
     ("Vietnamese", "vi"),
 ];
 
@@ -92,28 +119,67 @@ fn build_ui(app: &Application) {
     notebook.set_vexpand(true);
     notebook.set_tab_pos(gtk::PositionType::Top);
 
-    let engine_options = vec!["Argos · Offline".to_owned(), "LibreTranslate · Server".to_owned()];
+    let engine_options = vec![
+        "Argos · Offline".to_owned(),
+        "LibreTranslate · Server".to_owned(),
+    ];
     let source_options = language_options(&settings.source_language, true);
     let target_options = language_options(&settings.target_language, false);
-    let ocr_options = vec!["Auto (recommended)".to_owned(), "Block".to_owned(), "Line".to_owned()];
+    let ocr_options = vec![
+        "Auto (recommended)".to_owned(),
+        "Block".to_owned(),
+        "Line".to_owned(),
+    ];
 
-    let engine = dropdown(&engine_options, if settings.translation_engine == "libretranslate" { 1 } else { 0 });
-    let source = dropdown(&source_options, selected_language_index(&source_options, &settings.source_language));
-    let target = dropdown(&target_options, selected_language_index(&target_options, &settings.target_language));
+    let engine = dropdown(
+        &engine_options,
+        if settings.translation_engine == "libretranslate" {
+            1
+        } else {
+            0
+        },
+    );
+    let source = dropdown(
+        &source_options,
+        selected_language_index(&source_options, &settings.source_language),
+    );
+    let target = dropdown(
+        &target_options,
+        selected_language_index(&target_options, &settings.target_language),
+    );
     let english = CheckButton::with_label("English");
     english.set_active(settings.ocr_languages.iter().any(|v| v == "eng"));
     let persian = CheckButton::with_label("Persian");
     persian.set_active(settings.ocr_languages.iter().any(|v| v == "fas"));
-    let ocr_mode = dropdown(&ocr_options, match settings.ocr_mode.as_str() { "block" => 1, "line" => 2, _ => 0 });
+    let ocr_mode = dropdown(
+        &ocr_options,
+        match settings.ocr_mode.as_str() {
+            "block" => 1,
+            "line" => 2,
+            _ => 0,
+        },
+    );
 
     let argos_dir = Entry::new();
-    argos_dir.set_text(&settings.argos_dir.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default());
+    argos_dir.set_text(
+        &settings
+            .argos_dir
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    );
     let server_url = Entry::new();
     server_url.set_text(settings.libretranslate_url.as_deref().unwrap_or_default());
     let python = Entry::new();
     python.set_text(&settings.argos_python.to_string_lossy());
     let bridge = Entry::new();
-    bridge.set_text(&settings.argos_bridge.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default());
+    bridge.set_text(
+        &settings
+            .argos_bridge
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    );
     let overlay = CheckButton::with_label("Show translation overlay");
     overlay.set_active(settings.show_overlay);
     let width = SpinButton::with_range(1.0, 4096.0, 1.0);
@@ -136,10 +202,24 @@ fn build_ui(app: &Application) {
     notebook.append_page(&ocr_page, Some(&Label::new(Some("OCR"))));
 
     let backend_page = page();
-    add_path_row(&backend_page, 0, "Argos model folder", &argos_dir, FileChooserAction::SelectFolder, &window);
+    add_path_row(
+        &backend_page,
+        0,
+        "Argos model folder",
+        &argos_dir,
+        FileChooserAction::SelectFolder,
+        &window,
+    );
     add_row(&backend_page, 1, "LibreTranslate server URL", &server_url);
     add_row(&backend_page, 2, "Python interpreter", &python);
-    add_path_row(&backend_page, 3, "External bridge script", &bridge, FileChooserAction::Open, &window);
+    add_path_row(
+        &backend_page,
+        3,
+        "External bridge script",
+        &bridge,
+        FileChooserAction::Open,
+        &window,
+    );
     notebook.append_page(&backend_page, Some(&Label::new(Some("Backend"))));
 
     let overlay_page = page();
@@ -169,8 +249,19 @@ fn build_ui(app: &Application) {
     window.set_child(Some(&root));
 
     let fields = Fields {
-        engine, source, target, english, persian, ocr_mode, argos_dir, server_url,
-        python, bridge, overlay, width, height,
+        engine,
+        source,
+        target,
+        english,
+        persian,
+        ocr_mode,
+        argos_dir,
+        server_url,
+        python,
+        bridge,
+        overlay,
+        width,
+        height,
     };
 
     let fields_for_reset = fields.clone();
@@ -183,7 +274,9 @@ fn build_ui(app: &Application) {
     let fields_for_save = fields.clone();
     let status_for_save = status.clone();
     save.connect_clicked(move |_| {
-        match collect_settings(&fields_for_save).and_then(|value| value.save_default().map_err(|e| e.to_string())) {
+        match collect_settings(&fields_for_save)
+            .and_then(|value| value.save_default().map_err(|e| e.to_string()))
+        {
             Ok(()) => status_for_save.set_text("Settings saved successfully."),
             Err(error) => status_for_save.set_text(&format!("Could not save settings: {error}")),
         }
@@ -232,7 +325,11 @@ fn add_path_row(
     let parent_for_dialog = parent.clone();
     browse.connect_clicked(move |_| {
         let dialog = FileChooserNative::builder()
-            .title(if action == FileChooserAction::SelectFolder { "Choose a folder" } else { "Choose a file" })
+            .title(if action == FileChooserAction::SelectFolder {
+                "Choose a folder"
+            } else {
+                "Choose a file"
+            })
             .transient_for(&parent_for_dialog)
             .action(action)
             .accept_label("Select")
@@ -267,8 +364,16 @@ fn language_options(code: &str, allow_auto: bool) -> Vec<String> {
     if allow_auto {
         options.push("Detect automatically (auto)".to_owned());
     }
-    options.extend(LANGUAGES.iter().map(|(name, value)| format!("{name} ({value})")));
-    if !options.iter().any(|value| value.ends_with(&format!("({normalized})"))) && normalized != "auto" {
+    options.extend(
+        LANGUAGES
+            .iter()
+            .map(|(name, value)| format!("{name} ({value})")),
+    );
+    if !options
+        .iter()
+        .any(|value| value.ends_with(&format!("({normalized})")))
+        && normalized != "auto"
+    {
         options.insert(0, format!("Other ({normalized})"));
     }
     options
@@ -281,11 +386,15 @@ fn selected_language_index(options: &[String], code: &str) -> u32 {
     } else {
         language_label(&normalized)
     };
-    options.iter().position(|value| value == &selected).unwrap_or(0) as u32
+    options
+        .iter()
+        .position(|value| value == &selected)
+        .unwrap_or(0) as u32
 }
 
 fn language_label(code: &str) -> String {
-    LANGUAGES.iter()
+    LANGUAGES
+        .iter()
         .find(|(_, value)| *value == code)
         .map(|(name, value)| format!("{name} ({value})"))
         .unwrap_or_else(|| format!("Other ({code})"))
@@ -300,7 +409,8 @@ fn normalize_language_code(code: &str) -> String {
 }
 
 fn selected_text(dropdown: &DropDown) -> Result<String, String> {
-    dropdown.selected_item()
+    dropdown
+        .selected_item()
         .and_then(|item| item.downcast::<gtk::StringObject>().ok())
         .map(|item| item.string().to_string())
         .ok_or_else(|| "Choose a value from each dropdown.".to_owned())
@@ -310,8 +420,14 @@ fn parse_language(value: &str) -> Result<String, String> {
     if value == "Detect automatically (auto)" {
         return Ok("auto".to_owned());
     }
-    let (_, code) = value.rsplit_once('(').ok_or_else(|| "Invalid language selection.".to_owned())?;
-    Ok(code.strip_suffix(')').ok_or_else(|| "Invalid language selection.".to_owned())?.trim().to_owned())
+    let (_, code) = value
+        .rsplit_once('(')
+        .ok_or_else(|| "Invalid language selection.".to_owned())?;
+    Ok(code
+        .strip_suffix(')')
+        .ok_or_else(|| "Invalid language selection.".to_owned())?
+        .trim()
+        .to_owned())
 }
 
 fn collect_settings(fields: &Fields) -> Result<AppSettings, String> {
@@ -319,7 +435,8 @@ fn collect_settings(fields: &Fields) -> Result<AppSettings, String> {
         "Argos · Offline" => "argos",
         "LibreTranslate · Server" => "libretranslate",
         _ => return Err("Choose a translation engine.".to_owned()),
-    }.to_owned();
+    }
+    .to_owned();
 
     let source_language = parse_language(&selected_text(&fields.source)?)?;
     let target_language = parse_language(&selected_text(&fields.target)?)?;
@@ -331,8 +448,12 @@ fn collect_settings(fields: &Fields) -> Result<AppSettings, String> {
     }
 
     let mut ocr_languages = Vec::new();
-    if fields.english.is_active() { ocr_languages.push("eng".to_owned()); }
-    if fields.persian.is_active() { ocr_languages.push("fas".to_owned()); }
+    if fields.english.is_active() {
+        ocr_languages.push("eng".to_owned());
+    }
+    if fields.persian.is_active() {
+        ocr_languages.push("fas".to_owned());
+    }
     if ocr_languages.is_empty() {
         return Err("Select at least one OCR language.".to_owned());
     }
@@ -342,7 +463,8 @@ fn collect_settings(fields: &Fields) -> Result<AppSettings, String> {
         "Block" => "block",
         "Line" => "line",
         _ => return Err("Choose an OCR mode.".to_owned()),
-    }.to_owned();
+    }
+    .to_owned();
 
     let python = fields.python.text().trim().to_owned();
     if python.is_empty() {
@@ -377,23 +499,61 @@ fn optional_string(value: &str) -> Option<String> {
 
 fn reset_fields(fields: &Fields) {
     let defaults = AppSettings::default();
-    fields.engine.set_selected(if defaults.translation_engine == "libretranslate" { 1 } else { 0 });
+    fields
+        .engine
+        .set_selected(if defaults.translation_engine == "libretranslate" {
+            1
+        } else {
+            0
+        });
 
     let source = language_options(&defaults.source_language, true);
-    fields.source.set_model(Some(&gtk::StringList::new(&source.iter().map(String::as_str).collect::<Vec<_>>())));
-    fields.source.set_selected(selected_language_index(&source, &defaults.source_language));
+    fields.source.set_model(Some(&gtk::StringList::new(
+        &source.iter().map(String::as_str).collect::<Vec<_>>(),
+    )));
+    fields
+        .source
+        .set_selected(selected_language_index(&source, &defaults.source_language));
 
     let target = language_options(&defaults.target_language, false);
-    fields.target.set_model(Some(&gtk::StringList::new(&target.iter().map(String::as_str).collect::<Vec<_>>())));
-    fields.target.set_selected(selected_language_index(&target, &defaults.target_language));
+    fields.target.set_model(Some(&gtk::StringList::new(
+        &target.iter().map(String::as_str).collect::<Vec<_>>(),
+    )));
+    fields
+        .target
+        .set_selected(selected_language_index(&target, &defaults.target_language));
 
-    fields.english.set_active(defaults.ocr_languages.iter().any(|v| v == "eng"));
-    fields.persian.set_active(defaults.ocr_languages.iter().any(|v| v == "fas"));
-    fields.ocr_mode.set_selected(match defaults.ocr_mode.as_str() { "block" => 1, "line" => 2, _ => 0 });
-    fields.argos_dir.set_text(&defaults.argos_dir.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default());
-    fields.server_url.set_text(defaults.libretranslate_url.as_deref().unwrap_or_default());
-    fields.python.set_text(&defaults.argos_python.to_string_lossy());
-    fields.bridge.set_text(&defaults.argos_bridge.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default());
+    fields
+        .english
+        .set_active(defaults.ocr_languages.iter().any(|v| v == "eng"));
+    fields
+        .persian
+        .set_active(defaults.ocr_languages.iter().any(|v| v == "fas"));
+    fields
+        .ocr_mode
+        .set_selected(match defaults.ocr_mode.as_str() {
+            "block" => 1,
+            "line" => 2,
+            _ => 0,
+        });
+    fields.argos_dir.set_text(
+        &defaults
+            .argos_dir
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    );
+    fields
+        .server_url
+        .set_text(defaults.libretranslate_url.as_deref().unwrap_or_default());
+    fields
+        .python
+        .set_text(&defaults.argos_python.to_string_lossy());
+    fields.bridge.set_text(
+        &defaults
+            .argos_bridge
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    );
     fields.overlay.set_active(defaults.show_overlay);
     fields.width.set_value(defaults.overlay_width as f64);
     fields.height.set_value(defaults.overlay_height as f64);
