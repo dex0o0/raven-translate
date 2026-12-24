@@ -387,7 +387,9 @@ fn ensure_argos_available(python: &Path) -> Result<(), CliError> {
 
     if !output.status.success() {
         return Err(CliError(format!(
-            "Argos is selected, but the configured Python interpreter '{}' cannot import              argostranslate. Open raven-config → Backend → Python interpreter and select              the interpreter from the virtual environment where argostranslate is installed.              You can verify it with: {} -c \"import argostranslate.translate\"",
+            "Argos is selected, but the configured Python interpreter '{}' cannot import `argostranslate`.\n\
+             Open raven-config → Backend → Python interpreter and select the environment where it is installed.\n\
+             Verify it with: {} -c \"import argostranslate.translate\"",
             python.display(),
             python.display()
         )));
