@@ -19,7 +19,8 @@ For a complete local capture-to-text run, install:
 
 Optional dependencies:
 
-- YAD (`yad`) for the graphical settings editor and positioned translation overlay.
+- GTK4 development libraries for the graphical settings editor.
+- YAD (`yad`) for the positioned translation overlay.
 - Python 3 and `argostranslate` for the Argos backend.
 - A reachable LibreTranslate-compatible endpoint for the online backend.
 - ImageMagick's `magick` command only if using the optional image preprocessing path.
@@ -67,18 +68,17 @@ Run `cargo run -p raven-app --bin raven -- --help` to list all supported options
 
 ## Graphical settings editor
 
-The `raven-config` binary opens a YAD form backed by the shared `AppSettings` model:
+The `raven-config` binary opens a GTK4 settings window backed by the shared `AppSettings` model:
 
 ```bash
 cargo run -p raven-app --bin raven-config
 ```
 
-The editor uses four real YAD notebook tabs: **Translation**, **OCR**,
-**Backend**, and **Overlay**. Source and target languages are non-editable
-name/code dropdowns. OCR language selection uses individual English and
-Persian checkboxes, and the OCR mode is a dropdown. GTK control padding and
-the window dimensions are tuned for a more compact layout. Tab/button icons
-and long field hover tooltips are intentionally omitted.
+The editor uses four GTK4 notebook tabs: **Translation**, **OCR**, **Backend**,
+and **Overlay**. Language and OCR-mode selectors use compact, scrollable
+GTK4 dropdowns. OCR language selection uses individual English and Persian
+checkboxes. File and folder fields open a separate native chooser. Tab/button
+icons and long field hover tooltips are intentionally omitted.
 
 The Backend tab keeps the Argos model directory, LibreTranslate URL, Python
 interpreter, and optional external bridge path together. These are separate
@@ -86,7 +86,7 @@ engine-specific settings. The notebook's **Save changes** button saves all
 tabs together; **Restore defaults** resets every tab without writing the
 settings file until Save is pressed.
 
-YAD is a runtime dependency for this binary. In Wayland sessions, the notebook uses GTK's X11 backend through XWayland because `GtkPlug`/`GtkSocket` embedding is X11-only; ensure XWayland is installed and available. The editor intentionally does not expose API keys; configure `RAVEN_LIBRETRANSLATE_API_KEY` in the environment. The offered language list does not guarantee that the configured offline models or remote server support every language pair.
+GTK4 development libraries are required to build this binary. The settings editor runs natively on Wayland or X11 and does not require XWayland. YAD remains an optional runtime dependency for the translation overlay. The editor intentionally does not expose API keys; configure `RAVEN_LIBRETRANSLATE_API_KEY` in the environment. The offered language list does not guarantee that the configured offline models or remote server support every language pair.
 
 ## Testing with real Wayland tools
 
