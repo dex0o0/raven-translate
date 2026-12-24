@@ -73,9 +73,9 @@ The default test suite is designed to run without a real Wayland session, `slurp
 The CLI requires explicit source and target languages. OCR defaults to English plus Persian, and the Argos backend is selected by default:
 
 ```bash
-cargo run -p raven-app -- \\
-  --source-language en \\
-  --target-language fa \\
+cargo run -p raven-app -- \
+  --source-language en \
+  --target-language fa \
   --argos-dir /path/to/argos-data
 ```
 
@@ -95,11 +95,11 @@ Useful options:
 For LibreTranslate:
 
 ```bash
-RAVEN_LIBRETRANSLATE_API_KEY=your-key \\
-cargo run -p raven-app -- \\
-  --engine libretranslate \\
-  --libretranslate-url https://translate.example \\
-  --source-language en \\
+RAVEN_LIBRETRANSLATE_API_KEY=your-key \
+cargo run -p raven-app -- \
+  --engine libretranslate \
+  --libretranslate-url https://translate.example \
+  --source-language en \
   --target-language fa
 ```
 
