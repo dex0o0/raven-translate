@@ -49,11 +49,11 @@ Run the settings window from the repository root:
 
     cargo run -p raven-app --bin raven-config
 
-The editor is organized as four actual YAD notebook tabs: **Translation**,
-**OCR**, **Backend**, and **Overlay**. The tab layout keeps unrelated settings
-out of the current view, while compact GTK styling reduces the size of the
-input controls. Tabs and buttons use plain text, and field-level hover tooltips
-are omitted to keep the interface uncluttered.
+The editor is built with GTK4 and organized into four notebook tabs:
+**Translation**, **OCR**, **Backend**, and **Overlay**. Language and OCR-mode
+selectors use GTK4 dropdowns with compact, scrollable popovers. File and folder
+fields use a separate native chooser window. Tabs and buttons use plain text,
+without decorative icons or oversized field tooltips.
 
 - Source and target languages are non-editable dropdowns showing language
   names and their language codes. Automatic source detection is offered for
@@ -75,10 +75,9 @@ only resets the working form; the configuration file is not changed until Save
 is pressed. Changes across every tab are kept in memory until Save is pressed.
 Cancel leaves the existing settings intact.
 
-YAD is required at runtime for this editor. In a Wayland session, the notebook
-and its plug processes use the X11 backend through XWayland because GTK's
-`GtkPlug`/`GtkSocket` embedding is only available on X11. Make sure XWayland is
-installed and available. API keys are intentionally not exposed in the form or
+GTK4 development libraries are required to build the settings editor. The
+editor runs natively on Wayland and X11; it does not use YAD notebook embedding
+or require XWayland. API keys are intentionally not exposed in the form or
 written to the settings file; keep them in environment variables.
 
 ## CLI integration
