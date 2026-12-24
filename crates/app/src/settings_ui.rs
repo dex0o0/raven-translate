@@ -187,9 +187,9 @@ fn run_settings_notebook(settings: &AppSettings) -> io::Result<Output> {
             "Translation",
             "Choose the translation engine and the languages Raven should work with.",
             &[
-                "--field=Translation engine!Select the service that translates recognized text:CB",
-                "--field=Source language!Choose the language currently shown on screen:CB",
-                "--field=Target language!Choose the language you want to read:CB",
+                "--field=Translation engine:CB",
+                "--field=Source language:CB",
+                "--field=Target language:CB",
             ],
             vec![
                 engine_choices(&settings.translation_engine),
@@ -201,9 +201,9 @@ fn run_settings_notebook(settings: &AppSettings) -> io::Result<Output> {
             "OCR",
             "Choose which scripts Tesseract should recognize and how screen text is segmented.",
             &[
-                "--field=English!Recognize English text:CHK",
-                "--field=Persian!Recognize Persian text:CHK",
-                "--field=OCR mode!Auto works well for most mixed screen content:CB",
+                "--field=English:CHK",
+                "--field=Persian:CHK",
+                "--field=OCR mode:CB",
             ],
             vec![
                 if settings
@@ -231,10 +231,10 @@ fn run_settings_notebook(settings: &AppSettings) -> io::Result<Output> {
             "Backend",
             "Configure the offline Argos paths and the LibreTranslate server. Only the active engine uses its matching backend.",
             &[
-                "--field=Argos model folder!Used by the offline engine:DIR",
-                "--field=LibreTranslate server URL!Used by the LibreTranslate engine",
-                "--field=Python interpreter!Executable used to launch Argos:CE",
-                "--field=External bridge script!Optional override; leave blank to use the embedded bridge:FL",
+                "--field=Argos model folder:DIR",
+                "--field=LibreTranslate server URL",
+                "--field=Python interpreter:CE",
+                "--field=External bridge script:FL",
             ],
             vec![
                 optional_path(&settings.argos_dir),
@@ -247,9 +247,9 @@ fn run_settings_notebook(settings: &AppSettings) -> io::Result<Output> {
             "Overlay",
             "Control the floating translation window shown after a successful translation.",
             &[
-                "--field=Show translation overlay!Display translated text in a floating window:CHK",
-                "--field=Overlay width (px)!Width of the floating translation window:NUM",
-                "--field=Overlay height (px)!Height of the floating translation window:NUM",
+                "--field=Show translation overlay:CHK",
+                "--field=Overlay width (px):NUM",
+                "--field=Overlay height (px):NUM",
             ],
             vec![
                 if settings.show_overlay {
@@ -288,21 +288,19 @@ fn run_settings_notebook(settings: &AppSettings) -> io::Result<Output> {
         .arg("--tab-pos=top")
         .arg("--active-tab=0")
         .arg("--title=Raven Translate · Preferences")
-        .arg("--window-icon=preferences-system")
-        .arg("--image=preferences-system")
         .arg("--text-align=left")
         .arg("--text-width=62")
         .arg("--text=<span size='x-large' weight='bold' foreground='#67e8f9'>RAVEN</span> <span size='x-large' weight='bold'>TRANSLATE</span>\n<span foreground='#94a3b8'>Settings are grouped by task. Save applies changes from every tab.</span>")
         .arg(format!("--css={DARK_CSS}"))
         .arg("--item-separator=!")
-        .arg("--tab=Translation!preferences-desktop-locale!Engine and languages")
-        .arg("--tab=OCR!accessories-text-editor!Recognition settings")
-        .arg("--tab=Backend!preferences-system!Argos and LibreTranslate")
-        .arg("--tab=Overlay!video-display!Floating result window")
+        .arg("--tab=Translation")
+        .arg("--tab=OCR")
+        .arg("--tab=Backend")
+        .arg("--tab=Overlay")
         .arg("--buttons-layout=end")
         .arg("--button=Cancel:1")
-        .arg("--button=Restore defaults!edit-clear!Reset every tab to factory values:2")
-        .arg("--button=Save changes!document-save!Save all preferences:0");
+        .arg("--button=Restore defaults:2")
+        .arg("--button=Save changes:0");
 
     let mut output = notebook.output().map_err(map_yad_start_error)?;
 
@@ -667,7 +665,6 @@ fn show_message(kind: &str, title: &str, message: &str) {
     let _ = Command::new("yad")
         .arg(kind)
         .arg("--center")
-        .arg("--window-icon=preferences-system")
         .arg(format!("--title={title}"))
         .arg(format!("--text={message}"))
         .arg("--button=Close:0")
