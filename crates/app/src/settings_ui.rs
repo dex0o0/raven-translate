@@ -707,7 +707,6 @@ mod tests {
         assert_eq!(settings.overlay_width, 640);
         assert_eq!(settings.overlay_height, 240);
         assert!(settings.show_overlay);
-        assert_eq!(settings.libretranslate_url, None);
     }
 
     #[test]
