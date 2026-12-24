@@ -302,9 +302,9 @@ fn run_settings_notebook(settings: &AppSettings) -> io::Result<Output> {
         .arg("--buttons-layout=end")
         .arg("--button=Cancel:1")
         .arg("--button=Restore defaults!edit-clear!Reset every tab to factory values:2")
-        .arg("--button=Save changes!document-save!Save all preferences:0")
-        .output()
-        .map_err(map_yad_start_error)?;
+        .arg("--button=Save changes!document-save!Save all preferences:0");
+
+    let mut output = notebook.output().map_err(map_yad_start_error)?;
 
     if output.status.code() == Some(0) {
         let mut tab_outputs = Vec::with_capacity(tabs.len());
