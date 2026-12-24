@@ -9,6 +9,10 @@ name = "raven"
 path = "src/main.rs"
 
 [[bin]]
+name = "raven-translate"
+path = "src/main.rs"
+
+[[bin]]
 name = "raven-config"
 path = "src/settings_ui.rs"
 
