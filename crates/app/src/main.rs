@@ -34,7 +34,7 @@ OPTIONS:
     --overlay-width <PX>        Overlay width in pixels (default from settings: 480)
     --overlay-height <PX>       Overlay height in pixels (default from settings: 160)
     --overlay                   Show the overlay, even when disabled in settings
-    --no-overlay                Print the result without opening a YAD window
+    --no-overlay                Print the result without opening the GTK4 overlay window
     --save-settings             Save the effective non-secret settings
     -h, --help                  Print this help
 
