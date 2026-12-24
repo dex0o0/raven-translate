@@ -49,21 +49,21 @@ Run the settings window from the repository root:
 
     cargo run -p raven-app --bin raven-config
 
-The editor uses a two-column YAD form with clearly grouped Translation, OCR,
-Backend, and Overlay sections.
+The editor is organized as four actual YAD notebook tabs: **Translation**,
+**OCR**, **Backend**, and **Overlay**. The tab layout keeps unrelated settings
+out of the current view, while compact GTK styling reduces the size of the
+input controls.
 
 - Source and target languages are non-editable dropdowns showing language
   names and their language codes. Automatic source detection is offered for
   LibreTranslate; Argos requires an explicit source language.
 - English and Persian OCR are separate checkboxes, and the OCR segmentation
   mode is a dropdown.
-- The Argos model directory and LibreTranslate server URL are separate
-  because they configure different engines. Only the selected engine uses
-  its corresponding backend configuration.
-- Overlay visibility and width/height are kept together. Width and height are
-  distinct values, not duplicate settings.
-- Optional Argos Python interpreter and external bridge overrides live in a
-  separate Advanced dialog so they do not crowd the main page.
+- The Backend tab contains the Argos model directory, LibreTranslate server
+  URL, Python interpreter, and optional external bridge path. They are
+  different settings for different engines or execution paths.
+- The Overlay tab contains visibility and the independent width/height
+  controls. Width and height are distinct values, not duplicate settings.
 
 The language picker offers common language codes and preserves a previously
 saved custom code as an `Other` choice. The selected Argos models or remote
