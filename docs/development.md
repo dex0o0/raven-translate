@@ -19,6 +19,7 @@ For a complete local capture-to-text run, install:
 
 Optional dependencies:
 
+- YAD (`yad`) for displaying translated text in a positioned overlay.
 - Python 3 and `argostranslate` for the Argos backend.
 - A reachable LibreTranslate-compatible endpoint for the online backend.
 - ImageMagick's `magick` command only if using the optional image preprocessing path.
@@ -64,6 +65,31 @@ cargo run -p raven-core --example recognize_region
 ```
 
 The example is not currently shipped in the repository by default; the command works only when that example source exists in your working tree.
+
+## Displaying a translation overlay
+
+The `raven-overlay` crate uses YAD as a lightweight external window presenter.
+Install YAD using your distribution's package manager, then pass the selected
+region geometry returned by `RegionTranslationResult`:
+
+```rust
+use raven_overlay::show_overlay;
+
+// After translate_region(...).await:
+show_overlay(
+    &result.translation.translated_text,
+    &result.region_geometry,
+)?;
+```
+
+The overlay appears below the selected region, stays above other windows, and
+closes after its default eight-second timeout. Use `OverlayConfig` and
+`show_overlay_with_config` to customize the YAD executable, dimensions,
+timeout, or vertical offset. The overlay call blocks until the window closes
+or times out.
+
+YAD is an optional runtime dependency; compiling and testing the workspace
+does not require a running desktop session or an installed YAD binary.
 
 ## Argos integration tests
 

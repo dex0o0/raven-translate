@@ -38,12 +38,18 @@ impl Default for CaptureConfig {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CapturedImage {
     png_bytes: Vec<u8>,
+    geometry: String,
 }
 
 impl CapturedImage {
     /// Returns the captured PNG bytes.
     pub fn as_png_bytes(&self) -> &[u8] {
         &self.png_bytes
+    }
+
+    /// Returns the selected region geometry in slurp format (x,y widthxheight).
+    pub fn geometry(&self) -> &str {
+        &self.geometry
     }
 
     /// Consumes the image and returns its PNG bytes.
@@ -143,7 +149,7 @@ pub fn capture_region_with_config(config: &CaptureConfig) -> Result<CapturedImag
         });
     }
 
-    CapturedImage::from_png(capture.stdout)
+    CapturedImage::from_png(capture.stdout, geometry)
 }
 
 fn selection_geometry(stdout: &[u8]) -> Result<String, CaptureError> {
@@ -159,12 +165,12 @@ fn selection_geometry(stdout: &[u8]) -> Result<String, CaptureError> {
 }
 
 impl CapturedImage {
-    fn from_png(png_bytes: Vec<u8>) -> Result<Self, CaptureError> {
+    fn from_png(png_bytes: Vec<u8>, geometry: String) -> Result<Self, CaptureError> {
         if !png_bytes.starts_with(PNG_SIGNATURE) {
             return Err(CaptureError::InvalidPng);
         }
 
-        Ok(Self { png_bytes })
+        Ok(Self { png_bytes, geometry })
     }
 }
 
@@ -191,7 +197,7 @@ mod tests {
     #[test]
     fn rejects_invalid_png_output() {
         assert!(matches!(
-            CapturedImage::from_png(b"not a png".to_vec()),
+            CapturedImage::from_png(b"not a png".to_vec(), "0,0 1x1".to_owned()),
             Err(CaptureError::InvalidPng)
         ));
     }
@@ -199,9 +205,10 @@ mod tests {
     #[test]
     fn accepts_png_output() {
         let png = b"\x89PNG\r\n\x1a\nexample".to_vec();
-        let image = CapturedImage::from_png(png.clone()).unwrap();
+        let image = CapturedImage::from_png(png.clone(), "12,34 56x78".to_owned()).unwrap();
 
         assert_eq!(image.as_png_bytes(), png);
+        assert_eq!(image.geometry(), "12,34 56x78");
         assert_eq!(image.clone().into_png_bytes(), png);
     }
 
@@ -247,5 +254,6 @@ mod tests {
 
         let image = result.expect("capture pipeline should return the PNG written by grim");
         assert_eq!(image.as_png_bytes(), &PNG_SIGNATURE[..]);
+        assert_eq!(image.geometry(), "12,34 56x78");
     }
 }

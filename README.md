@@ -9,7 +9,7 @@ Raven Translate is an experimental Wayland-first project for selecting an area o
 
 The repository is a Rust workspace. Capture, OCR, translation, core orchestration, overlay, and settings are kept in separate crates so that each part can be developed and tested independently.
 
-> **Project status:** the region-capture and OCR pipeline is implemented. Translation engines are available in the translation crate; the application-level overlay, settings integration, and complete end-user workflow are still under development. This repository does not yet provide a finished desktop application.
+> **Project status:** the region-capture, OCR, translation, and basic translated-text overlay components are implemented. A complete desktop application and settings integration are still under development.
 
 ## Current capabilities
 
@@ -17,6 +17,7 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 - **In-memory OCR:** pass captured PNG bytes to Tesseract through standard input, avoiding an intermediate screenshot file.
 - **Core recognition API:** capture a selected region and recognize it through one `raven-core` call.
 - **Translation backends:** an offline Argos Translate bridge and a LibreTranslate-compatible HTTP backend.
+- **Translation overlay:** display translated text in an always-on-top YAD window positioned below the selected screen region.
 - **Portable tests and CI:** core tests use mock executables; the default test suite does not require a live Wayland session or installed translation models.
 
 ## Workspace layout
@@ -27,10 +28,10 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 | `raven-ocr` | Tesseract-based OCR for image paths and in-memory image bytes. |
 | `raven-translation` | Shared translation types and Argos / LibreTranslate engines. |
 | `raven-core` | Public API for composing screen capture and OCR; translation engines remain independently usable through `raven-translation`. |
-| `raven-overlay` | Reserved for translated-text presentation. |
+| `raven-overlay` | Displays translated text in a positioned YAD overlay window. |
 | `raven-settings` | Reserved for application configuration. |
 
-More detail: [Architecture](docs/architecture.md), [Development guide](docs/development.md), and [Translation engines](docs/translation.md).
+More detail: [Architecture](docs/architecture.md), [Development guide](docs/development.md), [Translation engines](docs/translation.md), and [Overlay](docs/overlay.md).
 
 ## Requirements
 
@@ -38,6 +39,7 @@ More detail: [Architecture](docs/architecture.md), [Development guide](docs/deve
 - A Wayland compositor for interactive region capture.
 - `slurp` and `grim` available in `PATH`.
 - Tesseract OCR and the language data for the languages you want to recognize.
+- YAD (`yad`) to display translated text in the overlay.
 - Python 3 and the `argostranslate` package only when using the Argos backend.
 - Access to a LibreTranslate-compatible server only when using that backend.
 
