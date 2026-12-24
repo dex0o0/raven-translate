@@ -4,7 +4,7 @@ use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Button, CheckButton, DropDown, Entry, FileChooserAction, FileChooserNative, Grid, Label, Notebook, Orientation, SpinButton};
 use raven_settings::AppSettings;
 
-const APP_ID: &str = "io.github.dex0o0.RavenTranslate.Settings";
+const APP_ID: &str = "io.github.dex0o0.raventranslate.settings";
 
 const LANGUAGES: &[(&str, &str)] = &[
     ("English", "en"), ("Persian", "fa"), ("Arabic", "ar"),
