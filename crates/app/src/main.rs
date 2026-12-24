@@ -292,14 +292,14 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     match options.engine {
         EngineChoice::Argos => {
-            let argos_dir = options.argos_dir.as_ref().ok_or_else(|| {
+            let argos_dir = options.argos_dir.as_deref().ok_or_else(|| {
                 CliError(
                     "Argos data directory is required; use --argos-dir or RAVEN_ARGOS_DIR"
                         .to_owned(),
                 )
             })?;
             let (bridge, _bridge_guard) = resolve_argos_bridge(options.argos_bridge.as_deref())?;
-            let engine = ArgosEngine::new(options.argos_python.clone(), bridge, argos_dir.clone());
+            let engine = ArgosEngine::new(options.argos_python.clone(), bridge, argos_dir.to_path_buf());
             runtime.block_on(run_with_engine(&engine, &options))
         }
         EngineChoice::LibreTranslate => {
@@ -310,9 +310,12 @@ fn run() -> Result<(), Box<dyn Error>> {
                         .to_owned(),
                 )
             })?;
-            let engine = LibreTranslateEngine::new(endpoint.clone());
+            if endpoint.trim().is_empty() {
+                return Err(CliError("LibreTranslate URL cannot be empty".to_owned()).into());
+            }
+            let engine = LibreTranslateEngine::new(endpoint.trim().to_owned());
             if let Some(api_key) = options.libretranslate_api_key.as_ref() {
-                let authenticated = engine.with_api_key(api_key.clone());
+                let authenticated = engine.with_api_key(api_key.to_owned());
                 runtime.block_on(run_with_engine(&authenticated, &options))
             } else {
                 runtime.block_on(run_with_engine(&engine, &options))
