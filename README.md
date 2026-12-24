@@ -18,7 +18,7 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 - **Core recognition and translation APIs:** capture a selected region, recognize its text, and translate it through one `raven-core` call.
 - **Translation backends:** an offline Argos Translate bridge and a LibreTranslate-compatible HTTP backend.
 - **Translation overlay:** display translated text in an always-on-top YAD window positioned below the selected screen region.
-- **CLI application:** run the full capture → OCR → translation → overlay workflow with the `raven` command.
+- **CLI application:** run the full capture → OCR → translation → overlay workflow with the `raven-translate` command.
 - **Graphical settings editor:** configure translation, OCR, backend paths, and overlay preferences through a native GTK4 settings window.
 - **Persistent settings:** a shared AppSettings model with XDG-aware JSON storage, used by both the CLI and graphical editor.
 - **Portable tests and CI:** core tests use mock executables; the default test suite does not require a live Wayland session or installed translation models.
@@ -92,13 +92,13 @@ API keys are intentionally not shown or stored by the editor. Configure `RAVEN_L
 The CLI reads source and target languages from persistent settings by default (English to Persian on a fresh installation). OCR defaults to English plus Persian, and the Argos backend is selected by default. You can still override every preference with CLI options:
 
 ```bash
-cargo run -p raven-app -- \
+cargo run -p raven-app --bin raven-translate -- \
   --source-language en \
   --target-language fa \
   --argos-dir /path/to/argos-data
 ```
 
-The command selects a screen region, captures it, recognizes the text, translates it, prints both texts, and displays the translation in YAD.
+The `raven-translate` command selects a screen region, captures it, recognizes the text, translates it, prints both texts, and displays the translation in YAD.
 
 The CLI reads saved preferences from
 `$XDG_CONFIG_HOME/raven-translate/settings.json` (or
@@ -106,7 +106,8 @@ The CLI reads saved preferences from
 can be omitted when configured in the settings file. Saved values are
 overridden by supported environment variables and then by explicit CLI flags.
 Use `--save-settings` to persist the effective settings; one-time overrides
-are not saved automatically. API keys remain environment-only.
+are not saved automatically. API keys remain environment-only. The same
+settings file is read by the `raven-translate` executable on every launch.
 
 Useful options:
 
@@ -135,6 +136,15 @@ cargo run -p raven-app -- \
 ```
 
 The API key is read from `RAVEN_LIBRETRANSLATE_API_KEY` instead of a command-line argument so it is not exposed in shell history or the process argument list.
+
+To install the executable into Cargo's binary directory and run it directly:
+
+```bash
+cargo install --path crates/app --bin raven-translate
+raven-translate
+```
+
+The legacy `raven` executable name remains available as a compatibility alias. The settings editor can be installed separately with `cargo install --path crates/app --bin raven-config`.
 
 The Argos Python interpreter and bridge can be overridden with `RAVEN_ARGOS_PYTHON` and `RAVEN_ARGOS_BRIDGE`. The bridge script is embedded in the CLI binary and materialized in the temporary directory when no override is provided.
 
