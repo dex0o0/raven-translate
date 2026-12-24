@@ -795,6 +795,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "raven-app"
+version = "0.1.0"
+dependencies = [
+ "raven-core",
+ "raven-overlay",
+ "tokio",
+]
+
+[[package]]
 name = "raven-capture"
 version = "0.1.0"
 
@@ -804,6 +813,7 @@ version = "0.1.0"
 dependencies = [
  "raven-capture",
  "raven-ocr",
+ "raven-translation",
 ]
 
 [[package]]

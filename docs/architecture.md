@@ -4,20 +4,30 @@ Raven Translate is organized as a Cargo workspace. Each crate owns one responsib
 
 ## Data flow
 
-The currently implemented recognition path is:
+The currently implemented application path is:
 
-1. `raven-core` calls the capture API.
-2. `raven-capture` starts `slurp` to obtain the selected rectangle.
-3. `raven-capture` passes that geometry to `grim`, requesting PNG output on standard output.
-4. The PNG bytes are validated and retained in memory as `CapturedImage`.
-5. `raven-core` passes those bytes to `raven-ocr`.
-6. `raven-ocr` sends the bytes to Tesseract through stdin and returns recognized text.
-7. `raven-core` retains the original slurp geometry alongside the OCR and translation result.
-8. `raven-overlay` passes the translated text to YAD and positions an always-on-top window below the selected region.
+1. `raven-app` parses command-line options and selects a translation backend.
+2. `raven-core` calls the capture API.
+3. `raven-capture` starts `slurp` to obtain the selected rectangle.
+4. `raven-capture` passes that geometry to `grim`, requesting PNG output on standard output.
+5. The PNG bytes are validated and retained in memory as `CapturedImage`.
+6. `raven-core` passes those bytes to `raven-ocr`.
+7. `raven-ocr` sends the bytes to Tesseract through stdin and returns recognized text.
+8. `raven-core` sends the recognized text to the selected `raven-translation` engine and retains the region geometry.
+9. `raven-app` prints the recognized and translated text and optionally invokes `raven-overlay`.
+10. `raven-overlay` passes the translated text to YAD and positions an always-on-top window below the selected screen region.
 
-No shell is used for the capture commands, and the screen capture pipeline does not create a temporary image file.
+No shell is used for the capture commands, and the screen capture pipeline does not create a temporary image file. The CLI materializes the embedded Argos bridge script in the system temporary directory only when Argos is selected and no custom bridge path is configured.
 
 ## Crate responsibilities
+
+### `raven-app`
+
+- Provides the runnable `raven` command.
+- Parses source/target languages, OCR languages, OCR mode, engine selection, and backend configuration.
+- Creates the selected translation engine and calls the core pipeline.
+- Prints recognized and translated text, then optionally displays the overlay.
+- Keeps API keys in environment variables rather than command-line arguments.
 
 ### `raven-capture`
 
@@ -37,7 +47,7 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 
 ### `raven-core`
 
-- Provides the higher-level recognition API.
+- Provides the higher-level recognition and translation APIs.
 - Exposes `recognize_image`, `recognize_image_with_options`, `recognize_region`, `recognize_region_with_mode`, and `recognize_region_with_config`.
 - Provides `translate_region` and `translate_region_with_config` for the complete capture → OCR → translation flow.
 - Returns `region_geometry` with the recognized and translated text so presentation layers can position an overlay.
@@ -59,7 +69,7 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 
 ### `raven-settings`
 
-The settings crate remains a placeholder for future application configuration.
+The settings crate remains a placeholder for future persistent application configuration. The CLI currently takes per-run configuration from command-line options and environment variables.
 
 ## Workspace structure
 
@@ -67,6 +77,7 @@ The settings crate remains a placeholder for future application configuration.
 raven-translate/
 ├── .github/workflows/ci.yml
 ├── crates/
+│   ├── app/
 │   ├── capture/
 │   ├── core/
 │   ├── ocr/
@@ -85,3 +96,4 @@ raven-translate/
 - Prefer in-memory image transfer between capture and OCR.
 - Keep backend-specific translation behavior behind `TranslationEngine`.
 - Make tests independent from a desktop session and heavyweight external models whenever practical.
+- Keep the app entry point thin: business logic remains in the domain crates.
