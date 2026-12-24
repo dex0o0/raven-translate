@@ -73,9 +73,17 @@ The `raven-config` binary opens a YAD form backed by the shared `AppSettings` mo
 cargo run -p raven-app --bin raven-config
 ```
 
-The editor groups common preferences into Translation, OCR, Backend, and Overlay sections. Source and target languages use non-editable dropdowns that show language names and codes. OCR language selection uses individual English and Persian checkboxes; the OCR mode is a dropdown.
+The editor uses four real YAD notebook tabs: **Translation**, **OCR**,
+**Backend**, and **Overlay**. Source and target languages are non-editable
+name/code dropdowns. OCR language selection uses individual English and
+Persian checkboxes, and the OCR mode is a dropdown. GTK control padding and
+the window dimensions are tuned for a more compact layout.
 
-Argos model storage and the LibreTranslate URL are separate engine-specific values, not duplicate settings. The Python interpreter and optional external bridge are available through the **Advanced** button. Changes in that dialog remain unsaved until the main **Save changes** button is pressed.
+The Backend tab keeps the Argos model directory, LibreTranslate URL, Python
+interpreter, and optional external bridge path together. These are separate
+engine-specific settings. The notebook's **Save changes** button saves all
+tabs together; **Restore defaults** resets every tab without writing the
+settings file until Save is pressed.
 
 YAD is a runtime dependency for this binary. The editor intentionally does not expose API keys; configure `RAVEN_LIBRETRANSLATE_API_KEY` in the environment. The offered language list does not guarantee that the configured offline models or remote server support every language pair.
 
