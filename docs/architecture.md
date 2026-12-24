@@ -24,7 +24,7 @@ with `raven-settings`. Language and OCR-mode selectors use compact GTK4
 languages are independent toggles. Argos execution paths and the
 LibreTranslate endpoint are grouped in the Backend tab. The settings editor
 runs directly on Wayland or X11 without YAD notebook embedding or XWayland.
-The main `raven` binary reads those same preferences on its next run.
+The `raven-translate` binary reads those same preferences on its next run.
 
 No shell is used for the capture commands, and the screen capture pipeline does not create a temporary image file. The CLI materializes the embedded Argos bridge script in the system temporary directory only when Argos is selected and no custom bridge path is configured.
 
@@ -32,8 +32,8 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 
 ### `raven-app`
 
-- Provides the runnable `raven` and `raven-config` binaries.
-- The `raven` binary loads persistent preferences from `raven-settings` and applies environment/CLI overrides.
+- Provides the runnable `raven-translate` CLI, the backwards-compatible `raven` alias, and `raven-config`.
+- The `raven-translate` binary loads persistent preferences from `raven-settings` and applies environment/CLI overrides; `raven` remains an alias for compatibility.
 - The `raven-config` binary provides a compact, four-tab GTK4 settings window with language dropdowns, OCR toggles, backend settings, and overlay preferences.
 - Parses source/target languages, OCR languages, OCR mode, engine selection, and backend configuration.
 - Saves effective non-secret CLI preferences when `--save-settings` is requested.

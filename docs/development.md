@@ -49,10 +49,11 @@ Before opening a pull request, run formatting, workspace checks, and tests. CI r
 
 ## Running the CLI
 
-The application package provides the `raven` binary. A complete Argos-based run is:
+The application package provides the `raven-translate` executable and keeps
+`raven` as a compatibility alias. A complete Argos-based run is:
 
 ```bash
-cargo run -p raven-app --bin raven -- \
+cargo run -p raven-app --bin raven-translate -- \
   --source-language en \
   --target-language fa \
   --argos-dir /path/to/argos-data
@@ -60,11 +61,20 @@ cargo run -p raven-app --bin raven -- \
 
 The CLI selects a screen region, captures it, recognizes text, translates it, prints both texts, and opens the YAD overlay. Use `--no-overlay` to run the pipeline without YAD.
 
-The Argos directory must contain the `data`, `cache`, and `config` subdirectories used by Argos. Set `RAVEN_ARGOS_DIR` instead of passing `--argos-dir` to use an environment variable. The interpreter and bridge path can be overridden with `RAVEN_ARGOS_PYTHON` and `RAVEN_ARGOS_BRIDGE`.
+The Argos directory must contain the `data`, `cache`, and `config` subdirectories used by Argos. Set `RAVEN_ARGOS_DIR` instead of passing `--argos-dir` to use an environment variable. The interpreter and bridge path can be overridden with `RAVEN_ARGOS_PYTHON` and `RAVEN_ARGOS_BRIDGE`. The selected Python interpreter must also be the environment in which `argostranslate` is installed. The CLI checks this before starting screen capture; use the **Python interpreter** field in `raven-config` to point to that environment's `bin/python`.
 
 For LibreTranslate, pass `--engine libretranslate` and `--libretranslate-url`. An API key, when needed, is read from `RAVEN_LIBRETRANSLATE_API_KEY`.
 
-Run `cargo run -p raven-app --bin raven -- --help` to list all supported options.
+To install the CLI command for direct use from your shell:
+
+```bash
+cargo install --path crates/app --bin raven-translate
+raven-translate
+```
+
+Install the settings editor independently with `cargo install --path crates/app --bin raven-config`.
+
+Run `cargo run -p raven-app --bin raven-translate -- --help` to list all supported options.
 
 ## Graphical settings editor
 
@@ -144,7 +154,7 @@ The settings crate can be tested independently:
 
     cargo test -p raven-settings
 
-The CLI loads persisted preferences at startup. Saved settings provide
+The `raven-translate` CLI loads persisted preferences at startup. Saved settings provide
 defaults, supported environment variables override those values, and explicit
 CLI options take precedence over both. Source and target language flags are
 optional when usable values are present in the settings file.

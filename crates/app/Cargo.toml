@@ -6,6 +6,10 @@ license.workspace = true
 
 [[bin]]
 name = "raven"
+path = "src/bin/raven.rs"
+
+[[bin]]
+name = "raven-translate"
 path = "src/main.rs"
 
 [[bin]]
