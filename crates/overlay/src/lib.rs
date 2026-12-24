@@ -223,9 +223,7 @@ mod tests {
 
     #[test]
     fn custom_dimensions_and_timeout_are_clamped_to_positive_values() {
-        let config = OverlayConfig::new()
-            .with_size(0, 0)
-            .with_timeout_seconds(0);
+        let config = OverlayConfig::new().with_size(0, 0).with_timeout_seconds(0);
 
         assert_eq!(config.width, 1);
         assert_eq!(config.height, 1);
