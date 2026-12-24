@@ -19,7 +19,20 @@ fn main() {
 }
 
 fn run() -> Result<(), Box<dyn Error>> {
-    let mut settings = AppSettings::load_default()?;
+    let mut settings = match AppSettings::load_default() {
+        Ok(settings) => settings,
+        Err(error) => {
+            show_message(
+                "--error",
+                "Could not load saved settings",
+                &format!(
+                    "The current settings file could not be loaded: {error}\n\
+                     The editor will open with defaults. Saving will replace the invalid file."
+                ),
+            );
+            AppSettings::default()
+        }
+    };
 
     loop {
         let output = run_form(&settings)?;
@@ -135,9 +148,9 @@ fn ocr_mode_choices(selected: &str) -> &'static str {
     }
 }
 
-fn optional_path(path: &Option<PathBuf>) -> &str {
+fn optional_path(path: &Option<PathBuf>) -> String {
     path.as_ref()
-        .and_then(|value| value.to_str())
+        .map(|value| value.to_string_lossy().into_owned())
         .unwrap_or_default()
 }
 
