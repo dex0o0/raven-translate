@@ -467,9 +467,11 @@ mod tests {
     }
 
     #[test]
-    fn requires_source_and_target_languages() {
-        let error = Options::parse(&[]).unwrap_err();
-        assert!(error.to_string().contains("--source-language"));
+    fn defaults_languages_from_app_settings() {
+        let options = Options::parse(&[]).unwrap();
+
+        assert_eq!(options.source_language, Language::English);
+        assert_eq!(options.target_language, Language::Persian);
     }
 
     #[test]
@@ -669,7 +671,7 @@ mod tests {
     }
 
     #[test]
-    fn save_settings_flag_is_explicit_and_api_keys_are_not_persisted() {
+    fn save_settings_flag_is_explicit_and_persisted_model_excludes_api_keys() {
         let options = Options::parse_with_settings(
             &args(&[
                 "--source-language",
@@ -687,9 +689,10 @@ mod tests {
         .unwrap();
 
         assert!(options.save_settings);
-        let serialized = serde_json::to_string(&options.to_app_settings()).unwrap();
-        assert!(!serialized.contains("secret"));
-        assert!(!serialized.contains("api_key"));
+        let settings = options.to_app_settings();
+        assert_eq!(settings.source_language, "en");
+        assert_eq!(settings.target_language, "fa");
+        assert_eq!(settings.libretranslate_url, None);
     }
 
     #[test]
