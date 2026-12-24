@@ -5,45 +5,48 @@
 [![GitHub](https://img.shields.io/badge/GitHub-dex0o0%2Fraven--translate-black?logo=github)](https://github.com/dex0o0/raven-translate)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Raven Translate is an experimental Wayland-first project for selecting an area of the screen, extracting its text with OCR, translating that text, and eventually presenting the result in an overlay.
+Raven Translate is an experimental Linux/Wayland-first project for selecting an area of the screen, extracting its text with OCR, translating that text, and presenting the result in an overlay.
 
-The repository is a Rust workspace. Capture, OCR, translation, core orchestration, overlay, and settings are kept in separate crates so that each part can be developed and tested independently.
+The repository is a Rust workspace. Capture, OCR, translation, core orchestration, overlay, and the command-line application are kept in separate crates so that each part can be developed and tested independently.
 
-> **Project status:** the region-capture, OCR, translation, and basic translated-text overlay components are implemented. A complete desktop application and settings integration are still under development.
+> **Project status:** the region-capture, OCR, translation, positioned overlay, and first runnable CLI workflow are implemented. A graphical settings interface and persistent application settings are still under development.
 
 ## Current capabilities
 
 - **Wayland region capture:** use `slurp` to select a region and `grim` to capture it as PNG.
 - **In-memory OCR:** pass captured PNG bytes to Tesseract through standard input, avoiding an intermediate screenshot file.
-- **Core recognition API:** capture a selected region and recognize it through one `raven-core` call.
+- **Core recognition and translation APIs:** capture a selected region, recognize its text, and translate it through one `raven-core` call.
 - **Translation backends:** an offline Argos Translate bridge and a LibreTranslate-compatible HTTP backend.
 - **Translation overlay:** display translated text in an always-on-top YAD window positioned below the selected screen region.
+- **CLI application:** run the full capture → OCR → translation → overlay workflow with the `raven` command.
 - **Portable tests and CI:** core tests use mock executables; the default test suite does not require a live Wayland session or installed translation models.
 
 ## Workspace layout
 
 | Crate | Responsibility |
 | --- | --- |
+| `raven-app` | Runnable `raven` command that connects the core pipeline, translation backend, and overlay. |
 | `raven-capture` | Wayland region selection and PNG capture using `slurp` and `grim`. |
 | `raven-ocr` | Tesseract-based OCR for image paths and in-memory image bytes. |
 | `raven-translation` | Shared translation types and Argos / LibreTranslate engines. |
-| `raven-core` | Public API for composing screen capture and OCR; translation engines remain independently usable through `raven-translation`. |
+| `raven-core` | Public API for composing screen capture, OCR, and translation. |
 | `raven-overlay` | Displays translated text in a positioned YAD overlay window. |
-| `raven-settings` | Reserved for application configuration. |
+| `raven-settings` | Reserved for future persistent application configuration. |
 
 More detail: [Architecture](docs/architecture.md), [Development guide](docs/development.md), [Translation engines](docs/translation.md), and [Overlay](docs/overlay.md).
 
 ## Requirements
 
 - Stable Rust toolchain (edition 2024).
-- A Wayland compositor for interactive region capture.
+- A Linux Wayland session for interactive region capture.
 - `slurp` and `grim` available in `PATH`.
 - Tesseract OCR and the language data for the languages you want to recognize.
-- YAD (`yad`) to display translated text in the overlay.
+- YAD (`yad`) to display translated text (unless `--no-overlay` is used).
 - Python 3 and the `argostranslate` package only when using the Argos backend.
+- An Argos data directory containing the required installed language models, configured with `--argos-dir` or `RAVEN_ARGOS_DIR`.
 - Access to a LibreTranslate-compatible server only when using that backend.
 
-The capture and OCR libraries invoke external programs directly; they do not require a particular Linux distribution.
+The capture and OCR libraries invoke external programs directly. The current capture backend is Wayland-specific; non-Wayland platform backends are not implemented yet.
 
 ## Getting started
 
@@ -65,7 +68,46 @@ cargo build --workspace
 
 The default test suite is designed to run without a real Wayland session, `slurp`, `grim`, Tesseract, Python Argos packages, or downloaded translation models. Tests that need a real external service or installed Argos models are opt-in.
 
-## Screen capture and OCR
+## Run the application
+
+The CLI requires explicit source and target languages. OCR defaults to English plus Persian, and the Argos backend is selected by default:
+
+```bash
+cargo run -p raven-app -- \\
+  --source-language en \\
+  --target-language fa \\
+  --argos-dir /path/to/argos-data
+```
+
+The command selects a screen region, captures it, recognizes the text, translates it, prints both texts, and displays the translation in YAD.
+
+Useful options:
+
+| Option | Description |
+| --- | --- |
+| `--engine argos` | Use the offline Argos backend (default). |
+| `--engine libretranslate` | Use a LibreTranslate-compatible endpoint. |
+| `--ocr-languages eng+fas` | Set Tesseract languages; supported codes are `eng` and `fas`. |
+| `--ocr-mode auto` | Select Tesseract page segmentation: `auto`, `block`, or `line`. |
+| `--no-overlay` | Print the result without starting YAD. |
+| `--help` | Show all available options. |
+
+For LibreTranslate:
+
+```bash
+RAVEN_LIBRETRANSLATE_API_KEY=your-key \\
+cargo run -p raven-app -- \\
+  --engine libretranslate \\
+  --libretranslate-url https://translate.example \\
+  --source-language en \\
+  --target-language fa
+```
+
+The API key is read from `RAVEN_LIBRETRANSLATE_API_KEY` instead of a command-line argument so it is not exposed in shell history or the process argument list.
+
+The Argos Python interpreter and bridge can be overridden with `RAVEN_ARGOS_PYTHON` and `RAVEN_ARGOS_BRIDGE`. The bridge script is embedded in the CLI binary and materialized in the temporary directory when no override is provided.
+
+## Screen capture and OCR APIs
 
 The capture API starts `slurp`, passes its selected geometry to `grim`, and keeps the returned PNG bytes in memory. It does not invoke a shell or write a temporary screenshot file.
 
@@ -89,23 +131,6 @@ This call requires a running Wayland session and the capture/OCR tools listed ab
 
 For OCR from an existing image file or PNG bytes, see the API examples in [Architecture](docs/architecture.md).
 
-## Running Argos integration tests
-
-Argos integration tests are ignored by default because they require a local Python environment and installed language models. Set:
-
-- `RAVEN_ARGOS_PYTHON`: Python interpreter containing `argostranslate` (defaults to `python3`).
-- `RAVEN_ARGOS_DIR`: Argos data root containing the engine's `data`, `cache`, and `config` directories.
-
-Then run:
-
-```bash
-RAVEN_ARGOS_PYTHON=/path/to/python \
-RAVEN_ARGOS_DIR=/path/to/argos-data \
-cargo test -p raven-translation --test argos -- --ignored
-```
-
-The two input-validation tests remain part of the normal test suite and do not launch Python. The mock bridge tests also run without installed Argos models.
-
 ## Translation API
 
 The `raven-translation` crate defines a shared `TranslationEngine` interface and request/response types. The offline `ArgosEngine` uses the Python bridge in `crates/translation/python/argos_bridge.py`. Configure it with the Python interpreter, bridge path, and Argos data root:
@@ -115,7 +140,7 @@ use raven_translation::{ArgosEngine, Language, TranslationEngine, TranslationReq
 
 let engine = ArgosEngine::new(
     "python3",
-    concat!(env!("CARGO_MANIFEST_DIR"), "/python/argos_bridge.py"),
+    "crates/translation/python/argos_bridge.py",
     "/path/to/argos-data",
 );
 let request = TranslationRequest::new("Hello world", Language::English, Language::Persian);
