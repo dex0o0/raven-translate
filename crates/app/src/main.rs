@@ -295,8 +295,8 @@ async fn run_with_engine<E: TranslationEngine>(
     println!("Translated text:\n{}", result.translation.translated_text);
 
     if options.show_overlay {
-        let overlay_config = OverlayConfig::default()
-            .with_size(options.overlay_width, options.overlay_height);
+        let overlay_config =
+            OverlayConfig::default().with_size(options.overlay_width, options.overlay_height);
         show_overlay_with_config(
             &result.translation.translated_text,
             &result.region_geometry,
