@@ -122,10 +122,14 @@ The settings crate can be tested independently:
 
     cargo test -p raven-settings
 
-The current CLI still uses its command-line arguments and environment
-variables directly; integrating the persisted preferences into the CLI and
-the future graphical settings interface is a separate step. API keys are not
-written to the settings file.
+The CLI loads persisted preferences at startup. Saved settings provide
+defaults, supported environment variables override those values, and explicit
+CLI options take precedence over both. Source and target language flags are
+optional when usable values are present in the settings file.
+
+Use `--save-settings` to persist the effective non-secret CLI configuration.
+Without it, one-time command-line overrides are not written back. API keys
+remain environment-only and are never written to the settings file.
 
 ## Argos integration tests
 

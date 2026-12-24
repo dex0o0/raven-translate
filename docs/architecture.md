@@ -6,7 +6,7 @@ Raven Translate is organized as a Cargo workspace. Each crate owns one responsib
 
 The currently implemented application path is:
 
-1. `raven-app` parses command-line options and selects a translation backend.
+1. `raven-app` loads `AppSettings`, applies environment and command-line overrides, and selects a translation backend.
 2. `raven-core` calls the capture API.
 3. `raven-capture` starts `slurp` to obtain the selected rectangle.
 4. `raven-capture` passes that geometry to `grim`, requesting PNG output on standard output.
@@ -24,7 +24,9 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 ### `raven-app`
 
 - Provides the runnable `raven` command.
+- Loads persistent preferences from `raven-settings` and applies environment/CLI overrides.
 - Parses source/target languages, OCR languages, OCR mode, engine selection, and backend configuration.
+- Saves effective non-secret preferences when `--save-settings` is requested.
 - Creates the selected translation engine and calls the core pipeline.
 - Prints recognized and translated text, then optionally displays the overlay.
 - Keeps API keys in environment variables rather than command-line arguments.
@@ -76,7 +78,7 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 - Creates parent directories and writes settings through a temporary file
   followed by an atomic rename.
 - Does not store API keys; secrets remain in environment variables.
-- The current CLI is not yet wired to this persistence API.
+- The CLI loads these preferences at startup and writes them only when explicitly asked with `--save-settings`.
 
 ## Workspace structure
 
