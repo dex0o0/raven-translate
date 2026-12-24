@@ -116,7 +116,11 @@ fn run() -> Result<(), Box<dyn Error>> {
 
         match output.status.code() {
             Some(0) => {
-                let candidate = match parse_main_form_output(&output.stdout) {
+                let candidate = match parse_main_form_output(
+                    &output.stdout,
+                    &settings.argos_python,
+                    settings.argos_bridge.clone(),
+                ) {
                     Ok(settings) => settings,
                     Err(message) => {
                         show_message("--error", "Check your settings", &message);
@@ -293,13 +297,11 @@ fn map_yad_start_error(error: io::Error) -> io::Error {
 }
 
 fn engine_choices(selected: &str) -> String {
-    let selected = if selected == "libretranslate" {
-        LIBRETRANSLATE_ENGINE_LABEL
+    if selected == "libretranslate" {
+        format!("^{LIBRETRANSLATE_ENGINE_LABEL}!{ARGOS_ENGINE_LABEL}")
     } else {
-        ARGOS_ENGINE_LABEL
-    };
-
-    format!("^{selected}!{ARGOS_ENGINE_LABEL}!{LIBRETRANSLATE_ENGINE_LABEL}")
+        format!("^{ARGOS_ENGINE_LABEL}!{LIBRETRANSLATE_ENGINE_LABEL}")
+    }
 }
 
 fn language_choices(selected: &str) -> String {
@@ -313,11 +315,10 @@ fn language_choices(selected: &str) -> String {
             .map(|(name, code)| format!("{name} ({code})")),
     );
 
-    if !choices.iter().any(|choice| choice == &selected) {
-        choices.push(selected.clone());
-    }
+    choices.retain(|choice| choice != &selected);
+    choices.insert(0, selected.clone());
 
-    format!("^{selected}!{}", choices.join("!"))
+    format!("^{}", choices.join("!"))
 }
 
 fn language_label(code: &str) -> String {
@@ -370,7 +371,15 @@ fn ocr_mode_choices(selected: &str) -> String {
         _ => "Auto (recommended)",
     };
 
-    format!("^{selected}!Auto (recommended)!Block!Line")
+    let mut choices = vec![
+        "Auto (recommended)",
+        "Block",
+        "Line",
+    ];
+    choices.retain(|choice| *choice != selected);
+    choices.insert(0, selected);
+
+    format!("^{}", choices.join("!"))
 }
 
 fn parse_engine_choice(value: &str) -> Result<String, String> {
@@ -588,10 +597,10 @@ mod tests {
 
     #[test]
     fn preserves_unknown_saved_language_as_a_selectable_choice() {
-        let choices = language_choices("pt-BR", false);
+        let choices = language_choices("pt-BR");
 
-        assert!(choices.starts_with("^Other (pt-br)!"));
-        assert!(parse_language_selection("Other (pt-br)").unwrap() == "pt-br");
+        assert!(choices.starts_with("^Other (pt-BR)!"));
+        assert_eq!(parse_language_selection("Other (pt-BR)").unwrap(), "pt-BR");
     }
 
     #[test]
