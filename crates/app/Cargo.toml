@@ -1,0 +1,14 @@
+[package]
+name = "raven-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "raven"
+path = "src/main.rs"
+
+[dependencies]
+raven-core = { path = "../core" }
+raven-overlay = { path = "../overlay" }
+tokio = { version = "1", features = ["rt", "net", "time"] }
