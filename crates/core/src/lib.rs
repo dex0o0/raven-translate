@@ -295,6 +295,7 @@ mod tests {
 
         let result = result.expect("the complete pipeline should succeed");
         assert_eq!(result.recognized_text, "recognized words");
+        assert_eq!(result.region_geometry, "0,0 10x10");
         assert_eq!(
             result.translation.translated_text,
             "recognized words translated to fa"

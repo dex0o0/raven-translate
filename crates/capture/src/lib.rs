@@ -132,7 +132,7 @@ pub fn capture_region_with_config(config: &CaptureConfig) -> Result<CapturedImag
 
     let capture = Command::new(&config.grim_binary)
         .arg("-g")
-        .arg(geometry)
+        .arg(&geometry)
         .arg("-t")
         .arg("png")
         .arg("-")
