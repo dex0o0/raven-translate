@@ -1,5 +1,7 @@
 # Raven Translate
 
+[English](README.md) | [فارسی](README.fa.md)
+
 **A modular, Rust-based screen text recognition and translation project.**
 
 [![GitHub](https://img.shields.io/badge/GitHub-dex0o0%2Fraven--translate-black?logo=github)](https://github.com/dex0o0/raven-translate)
