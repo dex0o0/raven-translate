@@ -73,9 +73,11 @@ The `raven-config` binary opens a YAD form backed by the shared `AppSettings` mo
 cargo run -p raven-app --bin raven-config
 ```
 
-The editor can update translation engine and language codes, OCR languages and segmentation mode, Argos paths, the LibreTranslate URL, and overlay visibility/dimensions. It saves through `AppSettings::save_default`, so the next `raven` run reads the saved values. Restore defaults only changes the form until Save is pressed.
+The editor groups common preferences into Translation, OCR, Backend, and Overlay sections. Source and target languages use non-editable dropdowns that show language names and codes. OCR language selection uses individual English and Persian checkboxes; the OCR mode is a dropdown.
 
-YAD is a runtime dependency for this binary. The editor intentionally does not expose API keys; configure `RAVEN_LIBRETRANSLATE_API_KEY` in the environment.
+Argos model storage and the LibreTranslate URL are separate engine-specific values, not duplicate settings. The Python interpreter and optional external bridge are available through the **Advanced** button. Changes in that dialog remain unsaved until the main **Save changes** button is pressed.
+
+YAD is a runtime dependency for this binary. The editor intentionally does not expose API keys; configure `RAVEN_LIBRETRANSLATE_API_KEY` in the environment. The offered language list does not guarantee that the configured offline models or remote server support every language pair.
 
 ## Testing with real Wayland tools
 
