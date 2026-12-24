@@ -59,7 +59,7 @@ cargo run -p raven-app --bin raven-translate -- \
   --argos-dir /path/to/argos-data
 ```
 
-The CLI selects a screen region, captures it, recognizes text, translates it, prints both texts, and opens the native GTK4 overlay. Use `--no-overlay` to run the pipeline without YAD.
+The CLI selects a screen region, captures it, recognizes text, translates it, prints both texts, and opens the native GTK4 overlay. Use `--no-overlay` to run the pipeline without opening the GTK4 overlay window.
 
 The Argos directory must contain the `data`, `cache`, and `config` subdirectories used by Argos. Set `RAVEN_ARGOS_DIR` instead of passing `--argos-dir` to use an environment variable. The interpreter and bridge path can be overridden with `RAVEN_ARGOS_PYTHON` and `RAVEN_ARGOS_BRIDGE`. The selected Python interpreter must also be the environment in which `argostranslate` is installed. The CLI checks this before starting screen capture; use the **Python interpreter** field in `raven-config` to point to that environment's `bin/python`.
 
@@ -96,7 +96,7 @@ engine-specific settings. The notebook's **Save changes** button saves all
 tabs together; **Restore defaults** resets every tab without writing the
 settings file until Save is pressed.
 
-GTK4 development libraries are required to build this binary. The settings editor runs natively on Wayland or X11 and does not require XWayland. YAD remains an optional runtime dependency for the translation overlay. The editor intentionally does not expose API keys; configure `RAVEN_LIBRETRANSLATE_API_KEY` in the environment. The offered language list does not guarantee that the configured offline models or remote server support every language pair.
+GTK4 development libraries are required to build this binary. The settings editor and translation overlay use GTK4 and run natively on Wayland or X11 without requiring XWayland. The editor intentionally does not expose API keys; configure `RAVEN_LIBRETRANSLATE_API_KEY` in the environment. The offered language list does not guarantee that the configured offline models or remote server support every language pair.
 
 ## Testing with real Wayland tools
 
