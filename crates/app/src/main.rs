@@ -23,14 +23,14 @@ USAGE:
 OPTIONS:
     --source-language <LANG>   Source language (default from settings: en)
     --target-language <LANG>   Target language (default from settings: fa)
-    --engine <NAME>             Translation backend: argos (default) or libretranslate
-    --ocr-languages <LIST>      Tesseract languages joined by '+': eng, fas (default: eng+fas)
-    --ocr-mode <MODE>           OCR segmentation: auto (default), block, or line
+    --engine <NAME>             Translation backend (default from settings: argos)
+    --ocr-languages <LIST>      Tesseract languages joined by '+': eng, fas (default from settings: eng+fas)
+    --ocr-mode <MODE>           OCR segmentation: auto, block, or line (default from settings: auto)
     --argos-dir <PATH>          Argos data root; may also be set with RAVEN_ARGOS_DIR
-    --argos-python <PATH>       Python interpreter (default: python3)
+    --argos-python <PATH>       Python interpreter (default from settings: python3)
     --argos-bridge <PATH>       Use an external bridge script instead of the embedded script
     --libretranslate-url <URL>  LibreTranslate server base URL
-    --overlay-width <PX>        Overlay width in pixels (default: 480)
+    --overlay-width <PX>        Overlay width in pixels (default from settings: 480)
     --overlay-height <PX>       Overlay height in pixels (default from settings: 160)
     --overlay                   Show the overlay, even when disabled in settings
     --no-overlay                Print the result without opening a YAD window
@@ -653,7 +653,22 @@ mod tests {
             ..EnvironmentOverrides::default()
         };
 
-        let options = Options::parse_with_settings(
+        let environment_options = Options::parse_with_settings(
+            &[],
+            settings.clone(),
+            EnvironmentOverrides {
+                argos_dir: Some(PathBuf::from("/environment/argos")),
+                ..EnvironmentOverrides::default()
+            },
+        )
+        .unwrap();
+
+        assert_eq!(
+            environment_options.argos_dir,
+            Some(PathBuf::from("/environment/argos"))
+        );
+
+        let cli_options = Options::parse_with_settings(
             &args(&[
                 "--source-language",
                 "en",
@@ -667,11 +682,11 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(options.argos_dir, Some(PathBuf::from("/cli/argos")));
+        assert_eq!(cli_options.argos_dir, Some(PathBuf::from("/cli/argos")));
     }
 
     #[test]
-    fn save_settings_flag_is_explicit_and_persisted_model_excludes_api_keys() {
+    fn save_settings_flag_is_explicit_and_api_key_stays_runtime_only() {
         let options = Options::parse_with_settings(
             &args(&[
                 "--source-language",
@@ -689,6 +704,10 @@ mod tests {
         .unwrap();
 
         assert!(options.save_settings);
+        assert_eq!(
+            options.libretranslate_api_key.as_deref(),
+            Some("secret")
+        );
         let settings = options.to_app_settings();
         assert_eq!(settings.source_language, "en");
         assert_eq!(settings.target_language, "fa");
