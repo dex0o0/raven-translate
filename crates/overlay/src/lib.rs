@@ -241,6 +241,13 @@ mod tests {
         }
         assert!(!arguments.contains("--geometry="));
 
+        let timeout_script = script.replace("exit 252", "exit 70");
+        fs::write(&yad, timeout_script).unwrap();
+        show_overlay_with_config("translated text", "100,200 300x400", &config).unwrap();
+
+        assert_eq!(OverlayConfig::default().width, 960);
+        assert_eq!(OverlayConfig::default().height, 640);
+
         let _ = fs::remove_dir_all(&directory);
     }
 
