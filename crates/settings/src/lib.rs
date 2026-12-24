@@ -70,9 +70,7 @@ impl AppSettings {
         if let Some(config_home) = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from)
             && config_home.is_absolute()
         {
-            return Ok(config_home
-                .join("raven-translate")
-                .join("settings.json"));
+            return Ok(config_home.join("raven-translate").join("settings.json"));
         }
 
         let home = env::var_os("HOME").ok_or_else(|| {
@@ -170,7 +168,10 @@ impl AppSettings {
             return Err(invalid_setting("target_language cannot be empty"));
         }
         if self.ocr_languages.is_empty()
-            || self.ocr_languages.iter().any(|language| language.trim().is_empty())
+            || self
+                .ocr_languages
+                .iter()
+                .any(|language| language.trim().is_empty())
         {
             return Err(invalid_setting(
                 "ocr_languages must contain at least one non-empty language code",
@@ -217,10 +218,7 @@ mod tests {
 
     fn temporary_directory() -> PathBuf {
         let id = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = env::temp_dir().join(format!(
-            "raven-settings-test-{}-{id}",
-            std::process::id()
-        ));
+        let path = env::temp_dir().join(format!("raven-settings-test-{}-{id}", std::process::id()));
         fs::create_dir_all(&path).unwrap();
         path
     }
