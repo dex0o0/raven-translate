@@ -23,8 +23,15 @@ show_overlay(
 )?;
 ```
 
-The default overlay is 480×160 pixels, appears 12 pixels below the selected
-region, stays above other windows, and closes after eight seconds.
+The default overlay is 960×640 pixels, appears 12 pixels below the selected
+region where the window system permits client positioning, stays above other
+windows, and closes after eight seconds. The CLI exposes `--overlay-width` and
+`--overlay-height` to adjust these dimensions per run.
+
+The implementation uses YAD's separate `--width`, `--height`, `--posx`, and
+`--posy` options. The older `--geometry` option is obsolete in GTK3 builds.
+Closing the overlay with Escape or the window controls (YAD exit status 252),
+or letting its timeout expire (status 70), is treated as normal completion.
 
 ## Customization
 
@@ -43,9 +50,8 @@ show_overlay_with_config(
 )?;
 ```
 
-The display call waits until YAD exits or the timeout expires. Invalid geometry,
-empty text, process-start failures, and YAD errors are returned as
-`OverlayError` values.
+The display call waits until YAD exits or the timeout expires. Invalid geometry, empty text, process-start failures, and unexpected YAD
+exit statuses are returned as `OverlayError` values.
 
 ## Testing
 
