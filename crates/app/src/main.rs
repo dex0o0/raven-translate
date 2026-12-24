@@ -9,7 +9,7 @@ use raven_core::{
     ArgosEngine, Language, LibreTranslateEngine, OcrLanguage, PageSegmentationMode,
     RegionTranslationRequest, TranslationEngine, translate_region,
 };
-use raven_overlay::show_overlay;
+use raven_overlay::{OverlayConfig, show_overlay_with_config};
 
 const ARGOS_BRIDGE_SCRIPT: &str = include_str!("../../translation/python/argos_bridge.py");
 
@@ -31,6 +31,8 @@ OPTIONS:
     --argos-python <PATH>       Python interpreter (default: python3)
     --argos-bridge <PATH>       Use an external bridge script instead of the embedded script
     --libretranslate-url <URL>  LibreTranslate server base URL
+    --overlay-width <PX>        Overlay width in pixels (default: 960)
+    --overlay-height <PX>       Overlay height in pixels (default: 640)
     --no-overlay                Print the result without opening a YAD window
     -h, --help                  Print this help
 
@@ -61,6 +63,8 @@ struct Options {
     libretranslate_url: Option<String>,
     libretranslate_api_key: Option<String>,
     show_overlay: bool,
+    overlay_width: u32,
+    overlay_height: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,6 +93,8 @@ impl Options {
         let mut libretranslate_url = env::var("RAVEN_LIBRETRANSLATE_URL").ok();
         let libretranslate_api_key = env::var("RAVEN_LIBRETRANSLATE_API_KEY").ok();
         let mut show_overlay = true;
+        let mut overlay_width = 960;
+        let mut overlay_height = 640;
 
         let mut index = 0;
         while index < args.len() {
@@ -133,6 +139,12 @@ impl Options {
                 "--libretranslate-url" => {
                     libretranslate_url = Some(take_value(args, &mut index, flag)?.to_owned());
                 }
+                "--overlay-width" => {
+                    overlay_width = parse_dimension(take_value(args, &mut index, flag)?, flag)?;
+                }
+                "--overlay-height" => {
+                    overlay_height = parse_dimension(take_value(args, &mut index, flag)?, flag)?;
+                }
                 "--no-overlay" => show_overlay = false,
                 "-h" | "--help" => {
                     return Err(CliError("help requested".to_owned()));
@@ -164,6 +176,8 @@ impl Options {
             libretranslate_url,
             libretranslate_api_key,
             show_overlay,
+            overlay_width,
+            overlay_height,
         })
     }
 }
@@ -219,6 +233,18 @@ fn parse_ocr_languages(value: &str) -> Result<Vec<OcrLanguage>, CliError> {
     Ok(languages)
 }
 
+fn parse_dimension(value: &str, option: &str) -> Result<u32, CliError> {
+    let dimension = value
+        .parse::<u32>()
+        .map_err(|_| CliError(format!("{option} must be a positive integer")))?;
+
+    if dimension == 0 {
+        return Err(CliError(format!("{option} must be greater than zero")));
+    }
+
+    Ok(dimension)
+}
+
 fn parse_ocr_mode(value: &str) -> Result<PageSegmentationMode, CliError> {
     match value {
         "auto" => Ok(PageSegmentationMode::Auto),
@@ -269,7 +295,13 @@ async fn run_with_engine<E: TranslationEngine>(
     println!("Translated text:\n{}", result.translation.translated_text);
 
     if options.show_overlay {
-        show_overlay(&result.translation.translated_text, &result.region_geometry)?;
+        let overlay_config = OverlayConfig::default()
+            .with_size(options.overlay_width, options.overlay_height);
+        show_overlay_with_config(
+            &result.translation.translated_text,
+            &result.region_geometry,
+            &overlay_config,
+        )?;
     }
 
     Ok(())
@@ -416,6 +448,29 @@ mod tests {
         .unwrap_err();
 
         assert!(error.to_string().contains("Argos requires"));
+    }
+
+    #[test]
+    fn parses_custom_overlay_dimensions() {
+        let options = Options::parse(&args(&[
+            "--source-language",
+            "en",
+            "--target-language",
+            "fa",
+            "--overlay-width",
+            "800",
+            "--overlay-height",
+            "600",
+        ]))
+        .unwrap();
+
+        assert_eq!(options.overlay_width, 800);
+        assert_eq!(options.overlay_height, 600);
+    }
+
+    #[test]
+    fn rejects_zero_overlay_dimensions() {
+        assert!(parse_dimension("0", "--overlay-width").is_err());
     }
 
     #[test]
