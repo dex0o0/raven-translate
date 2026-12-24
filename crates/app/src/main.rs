@@ -301,10 +301,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
-    let options = Options::parse(&args).map_err(|error| {
-        eprintln!("{error}\n\nRun 'raven --help' for usage.");
-        error
-    })?;
+    let options = Options::parse(&args)
+        .map_err(|error| CliError(format!("{error}\n\nRun 'raven --help' for usage.")))?;
 
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -320,7 +318,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             })?;
             let (bridge, _bridge_guard) =
                 resolve_argos_bridge(options.argos_bridge.as_deref())?;
-            let engine = ArgosEngine::new(&options.argos_python, bridge, argos_dir);
+            let engine = ArgosEngine::new(options.argos_python.clone(), bridge, argos_dir.clone());
             runtime.block_on(run_with_engine(&engine, &options))
         }
         EngineChoice::LibreTranslate => {
@@ -334,9 +332,9 @@ fn run() -> Result<(), Box<dyn Error>> {
                             .to_owned(),
                     )
                 })?;
-            let engine = LibreTranslateEngine::new(endpoint);
+            let engine = LibreTranslateEngine::new(endpoint.clone());
             if let Some(api_key) = options.libretranslate_api_key.as_ref() {
-                let authenticated = engine.with_api_key(api_key);
+                let authenticated = engine.with_api_key(api_key.clone());
                 runtime.block_on(run_with_engine(&authenticated, &options))
             } else {
                 runtime.block_on(run_with_engine(&engine, &options))
