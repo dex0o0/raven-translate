@@ -46,6 +46,25 @@ cargo build --workspace
 
 Before opening a pull request, run formatting, workspace checks, and tests. CI runs the same three validation steps (format, check, test).
 
+## Running the CLI
+
+The application binary is named `raven` and is provided by the `raven-app` crate. A complete Argos-based run is:
+
+```bash
+cargo run -p raven-app -- \\
+  --source-language en \\
+  --target-language fa \\
+  --argos-dir /path/to/argos-data
+```
+
+The CLI selects a screen region, captures it, recognizes text, translates it, prints both texts, and opens the YAD overlay. Use `--no-overlay` to run the pipeline without YAD.
+
+The Argos directory must contain the `data`, `cache`, and `config` subdirectories used by Argos. Set `RAVEN_ARGOS_DIR` instead of passing `--argos-dir` to use an environment variable. The interpreter and bridge path can be overridden with `RAVEN_ARGOS_PYTHON` and `RAVEN_ARGOS_BRIDGE`.
+
+For LibreTranslate, pass `--engine libretranslate` and `--libretranslate-url`. An API key, when needed, is read from `RAVEN_LIBRETRANSLATE_API_KEY`.
+
+Run `cargo run -p raven-app -- --help` to list all supported options.
+
 ## Testing with real Wayland tools
 
 A quick manual check outside the Rust application is:
@@ -93,11 +112,12 @@ does not require a running desktop session or an installed YAD binary.
 
 ## Argos integration tests
 
-The real Argos integration test is ignored by default. Point it at the Python environment and Argos data directory:
+The real Argos integration test is ignored by default. Point it at the Python
+environment and Argos data directory:
 
 ```bash
-RAVEN_ARGOS_PYTHON=/path/to/python \
-RAVEN_ARGOS_DIR=/path/to/argos-data \
+RAVEN_ARGOS_PYTHON=/path/to/python \\
+RAVEN_ARGOS_DIR=/path/to/argos-data \\
 cargo test -p raven-translation --test argos -- --ignored
 ```
 
