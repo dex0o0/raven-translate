@@ -52,7 +52,8 @@ Run the settings window from the repository root:
 The editor is organized as four actual YAD notebook tabs: **Translation**,
 **OCR**, **Backend**, and **Overlay**. The tab layout keeps unrelated settings
 out of the current view, while compact GTK styling reduces the size of the
-input controls.
+input controls. Tabs and buttons use plain text, and field-level hover tooltips
+are omitted to keep the interface uncluttered.
 
 - Source and target languages are non-editable dropdowns showing language
   names and their language codes. Automatic source detection is offered for
