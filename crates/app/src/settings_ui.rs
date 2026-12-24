@@ -241,8 +241,8 @@ fn run_main_form(settings: &AppSettings) -> io::Result<Output> {
         .arg("--field=Overlay width (px)!Width of the floating translation window:NUM")
         .arg("--field=Overlay height (px)!Height of the floating translation window:NUM")
         .arg(engine_choices(&settings.translation_engine))
-        .arg(language_choices(&settings.source_language))
-        .arg(language_choices(&settings.target_language))
+        .arg(language_choices(&settings.source_language, true))
+        .arg(language_choices(&settings.target_language, false))
         .arg(if settings.ocr_languages.iter().any(|value| value == "eng" || value == "en") {
             "TRUE"
         } else {
@@ -304,11 +304,13 @@ fn engine_choices(selected: &str) -> String {
     }
 }
 
-fn language_choices(selected: &str) -> String {
+fn language_choices(selected: &str, allow_auto: bool) -> String {
     let selected = language_label(selected);
     let mut choices = Vec::new();
 
-    choices.push(AUTO_LANGUAGE_LABEL.to_owned());
+    if allow_auto {
+        choices.push(AUTO_LANGUAGE_LABEL.to_owned());
+    }
     choices.extend(
         LANGUAGE_CHOICES
             .iter()
@@ -586,18 +588,18 @@ mod tests {
 
     #[test]
     fn language_fields_are_non_editable_choices() {
-        let source = language_choices("fa");
-        let target = language_choices("en");
+        let source = language_choices("fa", true);
+        let target = language_choices("en", false);
 
         assert!(source.starts_with("^Persian (fa)!"));
         assert!(source.contains(AUTO_LANGUAGE_LABEL));
         assert!(target.starts_with("^English (en)!"));
-        assert!(target.contains(AUTO_LANGUAGE_LABEL));
+        assert!(!target.contains(AUTO_LANGUAGE_LABEL));
     }
 
     #[test]
     fn preserves_unknown_saved_language_as_a_selectable_choice() {
-        let choices = language_choices("pt-BR");
+        let choices = language_choices("pt-BR", false);
 
         assert!(choices.starts_with("^Other (pt-BR)!"));
         assert_eq!(parse_language_selection("Other (pt-BR)").unwrap(), "pt-BR");
