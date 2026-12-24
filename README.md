@@ -89,6 +89,8 @@ Useful options:
 | `--engine libretranslate` | Use a LibreTranslate-compatible endpoint. |
 | `--ocr-languages eng+fas` | Set Tesseract languages; supported codes are `eng` and `fas`. |
 | `--ocr-mode auto` | Select Tesseract page segmentation: `auto`, `block`, or `line`. |
+| `--overlay-width 960` | Set the overlay width in pixels (default: 960). |
+| `--overlay-height 640` | Set the overlay height in pixels (default: 640). |
 | `--no-overlay` | Print the result without starting YAD. |
 | `--help` | Show all available options. |
 
