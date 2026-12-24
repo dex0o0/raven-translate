@@ -10,6 +10,7 @@ use raven_core::{
     RegionTranslationRequest, TranslationEngine, translate_region,
 };
 use raven_overlay::{OverlayConfig, show_overlay_with_config};
+use raven_settings::AppSettings;
 
 const ARGOS_BRIDGE_SCRIPT: &str = include_str!("../../translation/python/argos_bridge.py");
 
@@ -17,13 +18,11 @@ const HELP: &str = "\
 Raven Translate
 
 USAGE:
-    raven --source-language <LANG> --target-language <LANG> [OPTIONS]
-
-REQUIRED:
-    --source-language <LANG>     Source language: en, fa, auto, or another backend code
-    --target-language <LANG>    Target language: en, fa, or another backend code
+    raven [OPTIONS]
 
 OPTIONS:
+    --source-language <LANG>   Source language (default from settings: en)
+    --target-language <LANG>   Target language (default from settings: fa)
     --engine <NAME>             Translation backend: argos (default) or libretranslate
     --ocr-languages <LIST>      Tesseract languages joined by '+': eng, fas (default: eng+fas)
     --ocr-mode <MODE>           OCR segmentation: auto (default), block, or line
@@ -32,8 +31,10 @@ OPTIONS:
     --argos-bridge <PATH>       Use an external bridge script instead of the embedded script
     --libretranslate-url <URL>  LibreTranslate server base URL
     --overlay-width <PX>        Overlay width in pixels (default: 480)
-    --overlay-height <PX>       Overlay height in pixels (default: 160)
+    --overlay-height <PX>       Overlay height in pixels (default from settings: 160)
+    --overlay                   Show the overlay, even when disabled in settings
     --no-overlay                Print the result without opening a YAD window
+    --save-settings             Save the effective non-secret settings
     -h, --help                  Print this help
 
 ENVIRONMENT:
@@ -65,6 +66,28 @@ struct Options {
     show_overlay: bool,
     overlay_width: u32,
     overlay_height: u32,
+    save_settings: bool,
+}
+
+#[derive(Debug, Default)]
+struct EnvironmentOverrides {
+    argos_dir: Option<PathBuf>,
+    argos_python: Option<PathBuf>,
+    argos_bridge: Option<PathBuf>,
+    libretranslate_url: Option<String>,
+    libretranslate_api_key: Option<String>,
+}
+
+impl EnvironmentOverrides {
+    fn from_process_env() -> Self {
+        Self {
+            argos_dir: env::var_os("RAVEN_ARGOS_DIR").map(PathBuf::from),
+            argos_python: env::var_os("RAVEN_ARGOS_PYTHON").map(PathBuf::from),
+            argos_bridge: env::var_os("RAVEN_ARGOS_BRIDGE").map(PathBuf::from),
+            libretranslate_url: env::var("RAVEN_LIBRETRANSLATE_URL").ok(),
+            libretranslate_api_key: env::var("RAVEN_LIBRETRANSLATE_API_KEY").ok(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,21 +103,42 @@ impl Error for CliError {}
 
 impl Options {
     fn parse(args: &[String]) -> Result<Self, CliError> {
-        let mut source_language = None;
-        let mut target_language = None;
-        let mut ocr_languages = vec![OcrLanguage::English, OcrLanguage::Persian];
-        let mut ocr_mode = PageSegmentationMode::Auto;
-        let mut engine = EngineChoice::Argos;
-        let mut argos_dir = env::var_os("RAVEN_ARGOS_DIR").map(PathBuf::from);
-        let mut argos_python = env::var_os("RAVEN_ARGOS_PYTHON")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("python3"));
-        let mut argos_bridge = env::var_os("RAVEN_ARGOS_BRIDGE").map(PathBuf::from);
-        let mut libretranslate_url = env::var("RAVEN_LIBRETRANSLATE_URL").ok();
-        let libretranslate_api_key = env::var("RAVEN_LIBRETRANSLATE_API_KEY").ok();
-        let mut show_overlay = true;
-        let mut overlay_width = 480;
-        let mut overlay_height = 160;
+        Self::parse_with_settings(
+            args,
+            AppSettings::default(),
+            EnvironmentOverrides::default(),
+        )
+    }
+
+    fn parse_with_settings(
+        args: &[String],
+        settings: AppSettings,
+        environment: EnvironmentOverrides,
+    ) -> Result<Self, CliError> {
+        let mut source_language = parse_language(&settings.source_language, true)?;
+        let mut target_language = parse_language(&settings.target_language, false)?;
+        let mut ocr_languages = parse_ocr_languages(&settings.ocr_languages.join("+"))?;
+        let mut ocr_mode = parse_ocr_mode(&settings.ocr_mode)?;
+        let mut engine = match settings.translation_engine.as_str() {
+            "argos" => EngineChoice::Argos,
+            "libretranslate" => EngineChoice::LibreTranslate,
+            value => {
+                return Err(CliError(format!(
+                    "unsupported engine '{value}' in saved settings; expected argos or libretranslate"
+                )));
+            }
+        };
+        let mut argos_dir = environment.argos_dir.or(settings.argos_dir);
+        let mut argos_python = environment.argos_python.unwrap_or(settings.argos_python);
+        let mut argos_bridge = environment.argos_bridge.or(settings.argos_bridge);
+        let mut libretranslate_url = environment
+            .libretranslate_url
+            .or(settings.libretranslate_url);
+        let libretranslate_api_key = environment.libretranslate_api_key;
+        let mut show_overlay = settings.show_overlay;
+        let mut overlay_width = settings.overlay_width;
+        let mut overlay_height = settings.overlay_height;
+        let mut save_settings = false;
 
         let mut index = 0;
         while index < args.len() {
@@ -103,12 +147,10 @@ impl Options {
 
             match flag {
                 "--source-language" => {
-                    source_language =
-                        Some(parse_language(take_value(args, &mut index, flag)?, true)?);
+                    source_language = parse_language(take_value(args, &mut index, flag)?, true)?;
                 }
                 "--target-language" => {
-                    target_language =
-                        Some(parse_language(take_value(args, &mut index, flag)?, false)?);
+                    target_language = parse_language(take_value(args, &mut index, flag)?, false)?;
                 }
                 "--ocr-languages" => {
                     ocr_languages = parse_ocr_languages(take_value(args, &mut index, flag)?)?;
@@ -145,18 +187,15 @@ impl Options {
                 "--overlay-height" => {
                     overlay_height = parse_dimension(take_value(args, &mut index, flag)?, flag)?;
                 }
+                "--overlay" => show_overlay = true,
                 "--no-overlay" => show_overlay = false,
+                "--save-settings" => save_settings = true,
                 "-h" | "--help" => {
                     return Err(CliError("help requested".to_owned()));
                 }
                 value => return Err(CliError(format!("unknown option '{value}'"))),
             }
         }
-
-        let source_language = source_language
-            .ok_or_else(|| CliError("missing required --source-language".to_owned()))?;
-        let target_language = target_language
-            .ok_or_else(|| CliError("missing required --target-language".to_owned()))?;
 
         if engine == EngineChoice::Argos && source_language == Language::Auto {
             return Err(CliError(
@@ -178,7 +217,52 @@ impl Options {
             show_overlay,
             overlay_width,
             overlay_height,
+            save_settings,
         })
+    }
+}
+
+impl Options {
+    fn to_app_settings(&self) -> AppSettings {
+        AppSettings {
+            translation_engine: match self.engine {
+                EngineChoice::Argos => "argos",
+                EngineChoice::LibreTranslate => "libretranslate",
+            }
+            .to_owned(),
+            source_language: language_code(&self.source_language),
+            target_language: language_code(&self.target_language),
+            ocr_languages: self
+                .ocr_languages
+                .iter()
+                .map(|language| match language {
+                    OcrLanguage::English => "eng".to_owned(),
+                    OcrLanguage::Persian => "fas".to_owned(),
+                })
+                .collect(),
+            ocr_mode: match self.ocr_mode {
+                PageSegmentationMode::Auto => "auto",
+                PageSegmentationMode::SingleBlock => "block",
+                PageSegmentationMode::SingleLine => "line",
+            }
+            .to_owned(),
+            argos_dir: self.argos_dir.clone(),
+            argos_python: self.argos_python.clone(),
+            argos_bridge: self.argos_bridge.clone(),
+            libretranslate_url: self.libretranslate_url.clone(),
+            overlay_width: self.overlay_width,
+            overlay_height: self.overlay_height,
+            show_overlay: self.show_overlay,
+        }
+    }
+}
+
+fn language_code(language: &Language) -> String {
+    match language {
+        Language::English => "en".to_owned(),
+        Language::Persian => "fa".to_owned(),
+        Language::Auto => "auto".to_owned(),
+        Language::Other(code) => code.clone(),
     }
 }
 
@@ -315,8 +399,15 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
-    let options = Options::parse(&args)
+    let settings = AppSettings::load_default()?;
+    let environment = EnvironmentOverrides::from_process_env();
+    let options = Options::parse_with_settings(&args, settings, environment)
         .map_err(|error| CliError(format!("{error}\n\nRun 'raven --help' for usage.")))?;
+
+    if options.save_settings {
+        options.to_app_settings().save_default()?;
+        eprintln!("Saved settings to the default configuration file.");
+    }
 
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
