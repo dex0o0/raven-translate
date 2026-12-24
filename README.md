@@ -19,7 +19,7 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 - **Translation backends:** an offline Argos Translate bridge and a LibreTranslate-compatible HTTP backend.
 - **Translation overlay:** display translated text in an always-on-top YAD window positioned below the selected screen region.
 - **CLI application:** run the full capture → OCR → translation → overlay workflow with the `raven` command.
-- **Graphical settings editor:** configure translation, OCR, backend paths, and overlay preferences through a native GTK dialog provided by YAD.
+- **Graphical settings editor:** configure translation, OCR, backend paths, and overlay preferences through a native GTK4 settings window.
 - **Persistent settings:** a shared AppSettings model with XDG-aware JSON storage, used by both the CLI and graphical editor.
 - **Portable tests and CI:** core tests use mock executables; the default test suite does not require a live Wayland session or installed translation models.
 
@@ -43,7 +43,8 @@ More detail: [Architecture](docs/architecture.md), [Development guide](docs/deve
 - A Linux Wayland session for interactive region capture.
 - `slurp` and `grim` available in `PATH`.
 - Tesseract OCR and the language data for the languages you want to recognize.
-- YAD (`yad`) for the graphical settings editor and translation overlay.
+- GTK4 development libraries for the graphical settings editor.
+- YAD (`yad`) for the translation overlay.
 - Python 3 and the `argostranslate` package only when using the Argos backend.
 - An Argos data directory containing the required installed language models, configured with `--argos-dir` or `RAVEN_ARGOS_DIR`.
 - Access to a LibreTranslate-compatible server only when using that backend.
@@ -72,13 +73,13 @@ The default test suite is designed to run without a real Wayland session, `slurp
 
 ## Graphical settings editor
 
-Install YAD, then open the settings window:
+Install GTK4 development libraries, then open the settings window:
 
 ```bash
 cargo run -p raven-app --bin raven-config
 ```
 
-The editor is split into four real YAD notebook tabs: **Translation**, **OCR**, **Backend**, and **Overlay**. Source and target languages use non-editable dropdowns with language names and codes; automatic source detection is available for LibreTranslate. OCR languages are independent English/Persian toggles instead of a typed `eng+fas` string. On Wayland, the notebook uses XWayland because GTK's cross-process plug/socket widgets are X11-only.
+The editor uses four GTK4 notebook tabs: **Translation**, **OCR**, **Backend**, and **Overlay**. Language and OCR-mode selectors use compact, scrollable GTK4 dropdowns. File and folder selection opens a separate native chooser; no XWayland embedding is needed.
 
 The **Backend** tab keeps the Argos model folder, LibreTranslate URL, Python interpreter, and optional bridge script together. These are distinct engine settings, not duplicates. The **Overlay** tab contains visibility and independent width/height controls. The editor uses compact controls and plain text tabs/buttons without decorative icons or oversized field tooltips.
 
