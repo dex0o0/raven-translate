@@ -18,7 +18,7 @@ The currently implemented application path is:
 10. `raven-overlay` passes the translated text to YAD and positions an always-on-top window below the selected screen region.
 
 The separate `raven-config` binary presents the shared settings in a styled
-YAD notebook with Translation, OCR, Backend, and Overlay tabs, then saves them
+GTK4 notebook with Translation, OCR, Backend, and Overlay tabs, then saves them
 with `raven-settings`. Language choices are non-editable name/code dropdowns;
 OCR languages are independent toggles. Argos execution paths and the
 LibreTranslate endpoint are grouped in the Backend tab. Because YAD embeds tab
