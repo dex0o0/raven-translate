@@ -71,12 +71,14 @@ LibreTranslate server must still support the chosen language pair.
 
 The Save button writes through `AppSettings::save_default`. Restore defaults
 only resets the working form; the configuration file is not changed until Save
-is pressed. Values changed in Advanced are also kept in memory until the main
-Save button is pressed. Cancel leaves the existing settings intact.
+is pressed. Changes across every tab are kept in memory until Save is pressed.
+Cancel leaves the existing settings intact.
 
-YAD is required at runtime for this editor. API keys are intentionally not
-exposed in the form or written to the settings file; keep them in environment
-variables.
+YAD is required at runtime for this editor. In a Wayland session, the notebook
+and its plug processes use the X11 backend through XWayland because GTK's
+`GtkPlug`/`GtkSocket` embedding is only available on X11. Make sure XWayland is
+installed and available. API keys are intentionally not exposed in the form or
+written to the settings file; keep them in environment variables.
 
 ## CLI integration
 
