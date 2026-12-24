@@ -42,3 +42,25 @@ For tests or callers that manage their own paths, use load_from and save_to.
 Malformed JSON and invalid values return an io::Error; they are not silently
 replaced with defaults. Writes use a temporary sibling file followed by a
 rename, avoiding partially-written configuration files.
+
+## CLI integration
+
+The `raven` command loads this file at startup. On a first run, or when the
+file does not exist, the defaults above are used. Source and target language
+flags are therefore optional unless you want to override the saved values.
+
+Configuration precedence is:
+
+1. Saved settings file.
+2. Environment variables for backend paths and the LibreTranslate URL.
+3. Explicit command-line options.
+
+The supported environment variables are `RAVEN_ARGOS_DIR`,
+`RAVEN_ARGOS_PYTHON`, `RAVEN_ARGOS_BRIDGE`, and
+`RAVEN_LIBRETRANSLATE_URL`. The API key is read only from
+`RAVEN_LIBRETRANSLATE_API_KEY` and is never persisted.
+
+Use `--save-settings` to save the effective, non-secret preferences after
+applying environment and command-line overrides. Without this flag, a
+one-time CLI override does not modify the settings file. Use `--overlay`
+or `--no-overlay` to override the saved overlay visibility for one run.
