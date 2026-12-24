@@ -110,6 +110,23 @@ or times out.
 YAD is an optional runtime dependency; compiling and testing the workspace
 does not require a running desktop session or an installed YAD binary.
 
+## Persistent application settings
+
+The raven-settings crate exposes AppSettings::load_default and
+AppSettings::save_default for the shared configuration file. The default
+path is XDG_CONFIG_HOME/raven-translate/settings.json, or
+HOME/.config/raven-translate/settings.json when XDG config home is not
+set to an absolute path.
+
+The settings crate can be tested independently:
+
+    cargo test -p raven-settings
+
+The current CLI still uses its command-line arguments and environment
+variables directly; integrating the persisted preferences into the CLI and
+the future graphical settings interface is a separate step. API keys are not
+written to the settings file.
+
 ## Argos integration tests
 
 The real Argos integration test is ignored by default. Point it at the Python
