@@ -20,8 +20,8 @@ impl OverlayConfig {
         Self {
             yad_binary: yad_binary.into(),
             timeout_seconds: 8,
-            width: 960,
-            height: 640,
+            width: 480,
+            height: 160,
             vertical_offset: 12,
         }
     }
@@ -244,8 +244,8 @@ mod tests {
         fs::write(&yad, timeout_script).unwrap();
         show_overlay_with_config("translated text", "100,200 300x400", &config).unwrap();
 
-        assert_eq!(OverlayConfig::default().width, 960);
-        assert_eq!(OverlayConfig::default().height, 640);
+        assert_eq!(OverlayConfig::default().width, 480);
+        assert_eq!(OverlayConfig::default().height, 160);
 
         let _ = fs::remove_dir_all(&directory);
     }
