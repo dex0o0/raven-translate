@@ -170,7 +170,10 @@ impl CapturedImage {
             return Err(CaptureError::InvalidPng);
         }
 
-        Ok(Self { png_bytes, geometry })
+        Ok(Self {
+            png_bytes,
+            geometry,
+        })
     }
 }
 
