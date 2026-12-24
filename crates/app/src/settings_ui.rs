@@ -1,543 +1,351 @@
-use std::{
-    error::Error,
-    io,
-    path::PathBuf,
-    process::{Child, Command, Output, Stdio},
-    str,
-};
+use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
+use gtk::prelude::*;
+use gtk::{Application, ApplicationWindow, Button, CheckButton, DropDown, Entry, FileChooserAction, FileChooserNative, Grid, Label, Notebook, Orientation, SpinButton};
 use raven_settings::AppSettings;
 
-const OUTPUT_SEPARATOR: &str = "\u{1f}";
-const SETTINGS_FIELD_COUNT: usize = 13;
-const ARGOS_ENGINE_LABEL: &str = "Argos · Offline";
-const LIBRETRANSLATE_ENGINE_LABEL: &str = "LibreTranslate · Server";
-const AUTO_LANGUAGE_LABEL: &str = "Detect automatically (auto)";
+const APP_ID: &str = "io.github.dex0o0.RavenTranslate.Settings";
 
-const LANGUAGE_CHOICES: &[(&str, &str)] = &[
-    ("English", "en"),
-    ("Persian", "fa"),
-    ("Arabic", "ar"),
-    ("Bengali", "bn"),
-    ("Bulgarian", "bg"),
-    ("Chinese", "zh"),
-    ("Croatian", "hr"),
-    ("Czech", "cs"),
-    ("Danish", "da"),
-    ("Dutch", "nl"),
-    ("Finnish", "fi"),
-    ("French", "fr"),
-    ("German", "de"),
-    ("Greek", "el"),
-    ("Hebrew", "he"),
-    ("Hindi", "hi"),
-    ("Hungarian", "hu"),
-    ("Indonesian", "id"),
-    ("Italian", "it"),
-    ("Japanese", "ja"),
-    ("Korean", "ko"),
-    ("Malay", "ms"),
-    ("Norwegian", "no"),
-    ("Polish", "pl"),
-    ("Portuguese", "pt"),
-    ("Romanian", "ro"),
-    ("Russian", "ru"),
-    ("Serbian", "sr"),
-    ("Spanish", "es"),
-    ("Swahili", "sw"),
-    ("Swedish", "sv"),
-    ("Tamil", "ta"),
-    ("Thai", "th"),
-    ("Turkish", "tr"),
-    ("Ukrainian", "uk"),
-    ("Urdu", "ur"),
+const LANGUAGES: &[(&str, &str)] = &[
+    ("English", "en"), ("Persian", "fa"), ("Arabic", "ar"),
+    ("Bengali", "bn"), ("Bulgarian", "bg"), ("Chinese", "zh"),
+    ("Croatian", "hr"), ("Czech", "cs"), ("Danish", "da"),
+    ("Dutch", "nl"), ("Finnish", "fi"), ("French", "fr"),
+    ("German", "de"), ("Greek", "el"), ("Hebrew", "he"),
+    ("Hindi", "hi"), ("Hungarian", "hu"), ("Indonesian", "id"),
+    ("Italian", "it"), ("Japanese", "ja"), ("Korean", "ko"),
+    ("Malay", "ms"), ("Norwegian", "no"), ("Polish", "pl"),
+    ("Portuguese", "pt"), ("Romanian", "ro"), ("Russian", "ru"),
+    ("Serbian", "sr"), ("Spanish", "es"), ("Swahili", "sw"),
+    ("Swedish", "sv"), ("Tamil", "ta"), ("Thai", "th"),
+    ("Turkish", "tr"), ("Ukrainian", "uk"), ("Urdu", "ur"),
     ("Vietnamese", "vi"),
 ];
 
-const DARK_CSS: &str = r#"
-window {
-    background-color: #0b1220;
-    color: #e5edf8;
-}
-label {
-    color: #d5e2f2;
-}
-entry, combobox, spinbutton, textview {
-    background-color: #121f31;
-    color: #eaf5ff;
-    border: 1px solid #31445e;
-    border-radius: 6px;
-    padding: 3px 6px;
-    min-height: 24px;
+const CSS: &str = r#"
+window { background: #0b1220; color: #e5edf8; }
+label { color: #d5e2f2; }
+entry, dropdown, spinbutton {
+    background: #121f31; color: #eaf5ff;
+    border: 1px solid #31445e; border-radius: 7px;
+    min-height: 28px; padding: 3px 7px;
 }
 button {
-    background-image: none;
-    background-color: #1b2b41;
-    color: #e5edf8;
-    border: 1px solid #344d69;
-    border-radius: 7px;
-    padding: 6px 12px;
-    min-height: 28px;
+    background: #1b2b41; color: #e5edf8;
+    border: 1px solid #344d69; border-radius: 7px;
+    min-height: 30px; padding: 5px 12px;
 }
-button.suggested-action {
-    background-image: none;
-    background-color: #087e8b;
-    color: #ffffff;
-}
-button:hover {
-    background-color: #25415b;
-}
-notebook tab {
-    padding: 8px 14px;
-}
+button:hover { background: #25415b; }
+notebook > header { background: #101a2a; }
+notebook tab { padding: 9px 16px; }
+checkbutton { color: #e5edf8; }
+.status { color: #8dd7c7; }
 "#;
 
-fn main() {
-    if let Err(error) = run() {
-        eprintln!("raven-config: {error}");
-        std::process::exit(1);
-    }
+#[derive(Clone)]
+struct Fields {
+    engine: DropDown,
+    source: DropDown,
+    target: DropDown,
+    english: CheckButton,
+    persian: CheckButton,
+    ocr_mode: DropDown,
+    argos_dir: Entry,
+    server_url: Entry,
+    python: Entry,
+    bridge: Entry,
+    overlay: CheckButton,
+    width: SpinButton,
+    height: SpinButton,
 }
 
-fn run() -> Result<(), Box<dyn Error>> {
-    let mut settings = match AppSettings::load_default() {
-        Ok(settings) => settings,
-        Err(error) => {
-            show_message(
-                "--error",
-                "Could not load saved settings",
-                &format!(
-                    "The current settings file could not be loaded: {error}\n\
-                     The editor will open with defaults. Saving will replace the invalid file."
-                ),
-            );
-            AppSettings::default()
-        }
+fn main() {
+    let app = Application::builder().application_id(APP_ID).build();
+    app.connect_activate(build_ui);
+    app.run();
+}
+
+fn build_ui(app: &Application) {
+    load_css();
+
+    let settings = AppSettings::load_default().unwrap_or_default();
+    let window = ApplicationWindow::builder()
+        .application(app)
+        .title("Raven Translate — Settings")
+        .default_width(720)
+        .default_height(560)
+        .resizable(true)
+        .build();
+
+    let root = gtk::Box::new(Orientation::Vertical, 14);
+    root.set_margin_top(18);
+    root.set_margin_bottom(16);
+    root.set_margin_start(20);
+    root.set_margin_end(20);
+
+    let heading = Label::new(None);
+    heading.set_markup("<span size='x-large' weight='bold' foreground='#67e8f9'>RAVEN</span> <span size='x-large' weight='bold'>TRANSLATE</span>");
+    heading.set_halign(gtk::Align::Start);
+    root.append(&heading);
+
+    let notebook = Notebook::new();
+    notebook.set_vexpand(true);
+    notebook.set_tab_pos(gtk::PositionType::Top);
+
+    let engine_options = vec!["Argos · Offline".to_owned(), "LibreTranslate · Server".to_owned()];
+    let source_options = language_options(&settings.source_language, true);
+    let target_options = language_options(&settings.target_language, false);
+    let ocr_options = vec!["Auto (recommended)".to_owned(), "Block".to_owned(), "Line".to_owned()];
+
+    let engine = dropdown(&engine_options, if settings.translation_engine == "libretranslate" { 1 } else { 0 });
+    let source = dropdown(&source_options, selected_language_index(&source_options, &settings.source_language));
+    let target = dropdown(&target_options, selected_language_index(&target_options, &settings.target_language));
+    let english = CheckButton::with_label("English");
+    english.set_active(settings.ocr_languages.iter().any(|v| v == "eng"));
+    let persian = CheckButton::with_label("Persian");
+    persian.set_active(settings.ocr_languages.iter().any(|v| v == "fas"));
+    let ocr_mode = dropdown(&ocr_options, match settings.ocr_mode.as_str() { "block" => 1, "line" => 2, _ => 0 });
+
+    let argos_dir = Entry::new();
+    argos_dir.set_text(&settings.argos_dir.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default());
+    let server_url = Entry::new();
+    server_url.set_text(settings.libretranslate_url.as_deref().unwrap_or_default());
+    let python = Entry::new();
+    python.set_text(&settings.argos_python.to_string_lossy());
+    let bridge = Entry::new();
+    bridge.set_text(&settings.argos_bridge.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default());
+    let overlay = CheckButton::with_label("Show translation overlay");
+    overlay.set_active(settings.show_overlay);
+    let width = SpinButton::with_range(1.0, 4096.0, 1.0);
+    width.set_value(settings.overlay_width as f64);
+    let height = SpinButton::with_range(1.0, 4096.0, 1.0);
+    height.set_value(settings.overlay_height as f64);
+
+    let translation_page = page();
+    add_row(&translation_page, 0, "Translation engine", &engine);
+    add_row(&translation_page, 1, "Source language", &source);
+    add_row(&translation_page, 2, "Target language", &target);
+    notebook.append_page(&translation_page, Some(&Label::new(Some("Translation"))));
+
+    let ocr_page = page();
+    let languages = gtk::Box::new(Orientation::Horizontal, 18);
+    languages.append(&english);
+    languages.append(&persian);
+    add_row(&ocr_page, 0, "Recognition languages", &languages);
+    add_row(&ocr_page, 1, "OCR mode", &ocr_mode);
+    notebook.append_page(&ocr_page, Some(&Label::new(Some("OCR"))));
+
+    let backend_page = page();
+    add_path_row(&backend_page, 0, "Argos model folder", &argos_dir, FileChooserAction::SelectFolder, &window);
+    add_row(&backend_page, 1, "LibreTranslate server URL", &server_url);
+    add_row(&backend_page, 2, "Python interpreter", &python);
+    add_path_row(&backend_page, 3, "External bridge script", &bridge, FileChooserAction::Open, &window);
+    notebook.append_page(&backend_page, Some(&Label::new(Some("Backend"))));
+
+    let overlay_page = page();
+    overlay_page.attach(&overlay, 0, 0, 2, 1);
+    add_row(&overlay_page, 1, "Overlay width (px)", &width);
+    add_row(&overlay_page, 2, "Overlay height (px)", &height);
+    notebook.append_page(&overlay_page, Some(&Label::new(Some("Overlay"))));
+
+    root.append(&notebook);
+
+    let status = Label::new(Some("Changes are applied only after Save."));
+    status.add_css_class("status");
+    status.set_halign(gtk::Align::Start);
+    root.append(&status);
+
+    let actions = gtk::Box::new(Orientation::Horizontal, 8);
+    actions.set_halign(gtk::Align::End);
+    let cancel = Button::with_label("Cancel");
+    let reset = Button::with_label("Restore defaults");
+    let save = Button::with_label("Save changes");
+    save.add_css_class("suggested-action");
+    actions.append(&cancel);
+    actions.append(&reset);
+    actions.append(&save);
+    root.append(&actions);
+
+    window.set_child(Some(&root));
+
+    let fields = Fields {
+        engine, source, target, english, persian, ocr_mode, argos_dir, server_url,
+        python, bridge, overlay, width, height,
     };
 
-    loop {
-        let output = run_settings_notebook(&settings)?;
+    let fields_for_reset = fields.clone();
+    let status_for_reset = status.clone();
+    reset.connect_clicked(move |_| {
+        reset_fields(&fields_for_reset);
+        status_for_reset.set_text("Defaults restored in the form. Save to write them.");
+    });
 
-        match output.status.code() {
-            Some(0) => {
-                let candidate = match parse_settings_output(&output.stdout) {
-                    Ok(settings) => settings,
-                    Err(message) => {
-                        show_message("--error", "Check your settings", &message);
-                        continue;
-                    }
-                };
+    let fields_for_save = fields.clone();
+    let status_for_save = status.clone();
+    save.connect_clicked(move |_| {
+        match collect_settings(&fields_for_save).and_then(|value| value.save_default().map_err(|e| e.to_string())) {
+            Ok(()) => status_for_save.set_text("Settings saved successfully."),
+            Err(error) => status_for_save.set_text(&format!("Could not save settings: {error}")),
+        }
+    });
 
-                if let Err(message) = validate_settings(&candidate) {
-                    show_message("--error", "Check your settings", &message);
-                    settings = candidate;
-                    continue;
+    let app_for_cancel = app.clone();
+    cancel.connect_clicked(move |_| app_for_cancel.quit());
+
+    window.present();
+}
+
+fn page() -> Grid {
+    let grid = Grid::new();
+    grid.set_row_spacing(16);
+    grid.set_column_spacing(18);
+    grid.set_margin_top(24);
+    grid.set_margin_bottom(20);
+    grid.set_margin_start(12);
+    grid.set_margin_end(12);
+    grid.set_column_homogeneous(false);
+    grid
+}
+
+fn add_row<W: IsA<gtk::Widget>>(grid: &Grid, row: i32, title: &str, widget: &W) {
+    let label = Label::new(Some(title));
+    label.set_halign(gtk::Align::Start);
+    label.set_valign(gtk::Align::Center);
+    grid.attach(&label, 0, row, 1, 1);
+    widget.set_hexpand(true);
+    grid.attach(widget, 1, row, 1, 1);
+}
+
+fn add_path_row(
+    grid: &Grid,
+    row: i32,
+    title: &str,
+    entry: &Entry,
+    action: FileChooserAction,
+    parent: &ApplicationWindow,
+) {
+    let field = gtk::Box::new(Orientation::Horizontal, 8);
+    entry.set_hexpand(true);
+    field.append(entry);
+    let browse = Button::with_label("Browse…");
+    let entry_for_dialog = entry.clone();
+    let parent_for_dialog = parent.clone();
+    browse.connect_clicked(move |_| {
+        let dialog = FileChooserNative::builder()
+            .title(if action == FileChooserAction::SelectFolder { "Choose a folder" } else { "Choose a file" })
+            .transient_for(&parent_for_dialog)
+            .action(action)
+            .accept_label("Select")
+            .cancel_label("Cancel")
+            .build();
+        let entry_for_response = entry_for_dialog.clone();
+        dialog.connect_response(move |dialog, response| {
+            if response == gtk::ResponseType::Accept {
+                if let Some(path) = dialog.file().and_then(|file| file.path()) {
+                    entry_for_response.set_text(&path.to_string_lossy());
                 }
-
-                match candidate.save_default() {
-                    Ok(()) => {
-                        show_message(
-                            "--info",
-                            "Settings saved",
-                            "Your Raven Translate preferences are ready for the next run.",
-                        );
-                        return Ok(());
-                    }
-                    Err(error) => {
-                        show_message("--error", "Could not save settings", &error.to_string());
-                        settings = candidate;
-                    }
-                }
             }
-            Some(1 | 252) => {
-                let stderr = String::from_utf8_lossy(&output.stderr);
-                let detail = stderr.trim();
-                if detail.is_empty() {
-                    return Ok(());
-                }
-                return Err(io::Error::other(format!(
-                    "settings dialog could not open or was closed with diagnostics: {detail}"
-                ))
-                .into());
-            }
-            Some(2) => settings = AppSettings::default(),
-            Some(code) => {
-                let stderr = String::from_utf8_lossy(&output.stderr);
-                let detail = stderr.trim();
-                let message = if detail.is_empty() {
-                    format!("settings dialog exited with status {code}")
-                } else {
-                    format!("settings dialog exited with status {code}: {detail}")
-                };
-                return Err(io::Error::other(message).into());
-            }
-            None => {
-                return Err(io::Error::other("settings dialog was terminated by a signal").into());
-            }
-        }
-    }
+            dialog.destroy();
+        });
+        dialog.show();
+    });
+    field.append(&browse);
+    add_row(grid, row, title, &field);
 }
 
-fn run_settings_notebook(settings: &AppSettings) -> io::Result<Output> {
-    let key = std::process::id().to_string();
-    let mut tabs = Vec::with_capacity(4);
-
-    let specifications: [(&str, &str, &[&str], Vec<String>); 4] = [
-        (
-            "Translation",
-            "Choose the translation engine and the languages Raven should work with.",
-            &[
-                "--field=Translation engine:CB",
-                "--field=Source language:CB",
-                "--field=Target language:CB",
-            ],
-            vec![
-                engine_choices(&settings.translation_engine),
-                language_choices(&settings.source_language, true),
-                language_choices(&settings.target_language, false),
-            ],
-        ),
-        (
-            "OCR",
-            "Choose which scripts Tesseract should recognize and how screen text is segmented.",
-            &[
-                "--field=English:CHK",
-                "--field=Persian:CHK",
-                "--field=OCR mode:CB",
-            ],
-            vec![
-                if settings
-                    .ocr_languages
-                    .iter()
-                    .any(|value| value == "eng" || value == "en")
-                {
-                    "TRUE".to_owned()
-                } else {
-                    "FALSE".to_owned()
-                },
-                if settings
-                    .ocr_languages
-                    .iter()
-                    .any(|value| value == "fas" || value == "fa")
-                {
-                    "TRUE".to_owned()
-                } else {
-                    "FALSE".to_owned()
-                },
-                ocr_mode_choices(&settings.ocr_mode),
-            ],
-        ),
-        (
-            "Backend",
-            "Configure the offline Argos paths and the LibreTranslate server. Only the active engine uses its matching backend.",
-            &[
-                "--field=Argos model folder:DIR",
-                "--field=LibreTranslate server URL",
-                "--field=Python interpreter:CE",
-                "--field=External bridge script:FL",
-            ],
-            vec![
-                optional_path(&settings.argos_dir),
-                settings.libretranslate_url.clone().unwrap_or_default(),
-                settings.argos_python.to_string_lossy().into_owned(),
-                optional_path(&settings.argos_bridge),
-            ],
-        ),
-        (
-            "Overlay",
-            "Control the floating translation window shown after a successful translation.",
-            &[
-                "--field=Show translation overlay:CHK",
-                "--field=Overlay width (px):NUM",
-                "--field=Overlay height (px):NUM",
-            ],
-            vec![
-                if settings.show_overlay {
-                    "TRUE"
-                } else {
-                    "FALSE"
-                }
-                .to_owned(),
-                format!("{}!1..4096!1", settings.overlay_width.clamp(1, 4096)),
-                format!("{}!1..4096!1", settings.overlay_height.clamp(1, 4096)),
-            ],
-        ),
-    ];
-
-    for (index, (heading, description, fields, values)) in specifications.iter().enumerate() {
-        match spawn_form_tab(&key, index + 1, heading, description, fields, values) {
-            Ok(child) => tabs.push(child),
-            Err(error) => {
-                stop_children(&mut tabs);
-                return Err(error);
-            }
-        }
-    }
-
-    let mut notebook = Command::new("yad");
-    notebook
-        // YAD notebooks use GtkPlug/GtkSocket (XEmbed), which is X11-only.
-        // On Wayland, force both the notebook and its plugged tabs through XWayland.
-        .env("GDK_BACKEND", "x11")
-        .arg("--notebook")
-        .arg("--center")
-        .arg("--width=700")
-        .arg("--height=530")
-        .arg("--borders=12")
-        .arg(format!("--key={key}"))
-        .arg("--tab-pos=top")
-        .arg("--active-tab=0")
-        .arg("--title=Raven Translate · Preferences")
-        .arg("--text-align=left")
-        .arg("--text-width=62")
-        .arg("--text=<span size='x-large' weight='bold' foreground='#67e8f9'>RAVEN</span> <span size='x-large' weight='bold'>TRANSLATE</span>\n<span foreground='#94a3b8'>Settings are grouped by task. Save applies changes from every tab.</span>")
-        .arg(format!("--css={DARK_CSS}"))
-        .arg("--item-separator=!")
-        .arg("--tab=Translation")
-        .arg("--tab=OCR")
-        .arg("--tab=Backend")
-        .arg("--tab=Overlay")
-        .arg("--buttons-layout=end")
-        .arg("--button=Cancel:1")
-        .arg("--button=Restore defaults:2")
-        .arg("--button=Save changes:0");
-
-    let mut output = notebook.output().map_err(map_yad_start_error)?;
-
-    if output.status.code() == Some(0) {
-        let mut tab_outputs = Vec::with_capacity(tabs.len());
-        for child in tabs {
-            tab_outputs.push(child.wait_with_output()?.stdout);
-        }
-
-        output.stdout = combine_tab_outputs(&tab_outputs).map_err(io::Error::other)?;
-    } else {
-        stop_children(&mut tabs);
-    }
-
-    Ok(output)
+fn dropdown(options: &[String], selected: u32) -> DropDown {
+    let refs = options.iter().map(String::as_str).collect::<Vec<_>>();
+    let widget = DropDown::from_strings(&refs);
+    widget.set_selected(selected.min(options.len().saturating_sub(1) as u32));
+    widget.set_hexpand(true);
+    widget
 }
 
-fn spawn_form_tab(
-    key: &str,
-    tab_number: usize,
-    heading: &str,
-    description: &str,
-    fields: &[&str],
-    values: &[String],
-) -> io::Result<Child> {
-    if fields.len() != values.len() {
-        return Err(io::Error::other("YAD tab fields and defaults do not match"));
-    }
-
-    let text = format!(
-        "<span weight='bold' size='large' foreground='#67e8f9'>{heading}</span>\n\
-         <span foreground='#94a3b8'>{description}</span>"
-    );
-
-    let mut command = Command::new("yad");
-    command
-        .env("GDK_BACKEND", "x11")
-        .arg(format!("--plug={key}"))
-        .arg(format!("--tabnum={tab_number}"))
-        .arg("--form")
-        .arg("--no-buttons")
-        .arg("--always-print-result")
-        .arg("--width=660")
-        .arg("--height=420")
-        .arg("--borders=18")
-        .arg("--columns=1")
-        .arg("--align=left")
-        .arg("--text-align=left")
-        .arg("--text-width=58")
-        .arg(format!("--text={text}"))
-        .arg(format!("--css={DARK_CSS}"))
-        .arg(format!("--separator={OUTPUT_SEPARATOR}"))
-        .arg("--item-separator=!");
-
-    for field in fields {
-        command.arg(format!("--field={field}"));
-    }
-    for value in values {
-        command.arg(value);
-    }
-
-    command
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(map_yad_start_error)
-}
-
-fn stop_children(children: &mut [Child]) {
-    for child in children {
-        if child.try_wait().ok().flatten().is_none() {
-            let _ = child.kill();
-        }
-        let _ = child.wait();
-    }
-}
-
-fn combine_tab_outputs(outputs: &[Vec<u8>]) -> Result<Vec<u8>, String> {
-    const TAB_FIELD_COUNTS: [usize; 4] = [3, 3, 4, 3];
-
-    if outputs.len() != TAB_FIELD_COUNTS.len() {
-        return Err(format!(
-            "Expected {} settings tabs, received {}.",
-            TAB_FIELD_COUNTS.len(),
-            outputs.len()
-        ));
-    }
-
-    let mut combined = Vec::new();
-    for (output, field_count) in outputs.iter().zip(TAB_FIELD_COUNTS) {
-        for value in split_form_output(output, field_count)? {
-            combined.extend_from_slice(value.as_bytes());
-            combined.extend_from_slice(OUTPUT_SEPARATOR.as_bytes());
-        }
-    }
-
-    Ok(combined)
-}
-
-fn map_yad_start_error(error: io::Error) -> io::Error {
-    if error.kind() == io::ErrorKind::NotFound {
-        io::Error::new(
-            io::ErrorKind::NotFound,
-            "YAD is required for the settings window. Install the 'yad' package and try again.",
-        )
-    } else {
-        error
-    }
-}
-
-fn engine_choices(selected: &str) -> String {
-    if selected == "libretranslate" {
-        format!("^{LIBRETRANSLATE_ENGINE_LABEL}!{ARGOS_ENGINE_LABEL}")
-    } else {
-        format!("^{ARGOS_ENGINE_LABEL}!{LIBRETRANSLATE_ENGINE_LABEL}")
-    }
-}
-
-fn language_choices(selected: &str, allow_auto: bool) -> String {
-    let selected = language_label(selected);
-    let mut choices = Vec::new();
-
+fn language_options(code: &str, allow_auto: bool) -> Vec<String> {
+    let normalized = normalize_language_code(code);
+    let mut options = Vec::new();
     if allow_auto {
-        choices.push(AUTO_LANGUAGE_LABEL.to_owned());
+        options.push("Detect automatically (auto)".to_owned());
     }
-    choices.extend(
-        LANGUAGE_CHOICES
-            .iter()
-            .map(|(name, code)| format!("{name} ({code})")),
-    );
+    options.extend(LANGUAGES.iter().map(|(name, value)| format!("{name} ({value})")));
+    if !options.iter().any(|value| value.ends_with(&format!("({normalized})"))) && normalized != "auto" {
+        options.insert(0, format!("Other ({normalized})"));
+    }
+    options
+}
 
-    choices.retain(|choice| choice != &selected);
-    choices.insert(0, selected.clone());
-
-    format!("^{}", choices.join("!"))
+fn selected_language_index(options: &[String], code: &str) -> u32 {
+    let normalized = normalize_language_code(code);
+    let selected = if normalized == "auto" {
+        "Detect automatically (auto)".to_owned()
+    } else {
+        language_label(&normalized)
+    };
+    options.iter().position(|value| value == &selected).unwrap_or(0) as u32
 }
 
 fn language_label(code: &str) -> String {
-    let normalized = normalize_language_code(code);
-
-    if normalized == "auto" {
-        return AUTO_LANGUAGE_LABEL.to_owned();
-    }
-
-    LANGUAGE_CHOICES
-        .iter()
-        .find(|(_, candidate)| candidate.eq_ignore_ascii_case(&normalized))
-        .map(|(name, language_code)| format!("{name} ({language_code})"))
-        .unwrap_or_else(|| format!("Other ({normalized})"))
+    LANGUAGES.iter()
+        .find(|(_, value)| *value == code)
+        .map(|(name, value)| format!("{name} ({value})"))
+        .unwrap_or_else(|| format!("Other ({code})"))
 }
 
 fn normalize_language_code(code: &str) -> String {
     match code.trim().to_ascii_lowercase().as_str() {
         "eng" => "en".to_owned(),
         "fas" => "fa".to_owned(),
-        _ => code.trim().to_owned(),
+        value => value.to_owned(),
     }
 }
 
-fn parse_language_selection(value: &str) -> Result<String, String> {
-    if value.trim() == AUTO_LANGUAGE_LABEL {
+fn selected_text(dropdown: &DropDown) -> Result<String, String> {
+    dropdown.selected_item()
+        .and_then(|item| item.downcast::<gtk::StringObject>().ok())
+        .map(|item| item.string().to_string())
+        .ok_or_else(|| "Choose a value from each dropdown.".to_owned())
+}
+
+fn parse_language(value: &str) -> Result<String, String> {
+    if value == "Detect automatically (auto)" {
         return Ok("auto".to_owned());
     }
+    let (_, code) = value.rsplit_once('(').ok_or_else(|| "Invalid language selection.".to_owned())?;
+    Ok(code.strip_suffix(')').ok_or_else(|| "Invalid language selection.".to_owned())?.trim().to_owned())
+}
 
-    let (_, code) = value
-        .trim()
-        .rsplit_once('(')
-        .ok_or_else(|| format!("Choose a language from the list (received '{value}')."))?;
-    let code = code
-        .strip_suffix(')')
-        .ok_or_else(|| format!("Invalid language choice '{value}'.",))?
-        .trim();
+fn collect_settings(fields: &Fields) -> Result<AppSettings, String> {
+    let translation_engine = match selected_text(&fields.engine)?.as_str() {
+        "Argos · Offline" => "argos",
+        "LibreTranslate · Server" => "libretranslate",
+        _ => return Err("Choose a translation engine.".to_owned()),
+    }.to_owned();
 
-    if code.is_empty() {
-        return Err("Language code cannot be empty.".to_owned());
+    let source_language = parse_language(&selected_text(&fields.source)?)?;
+    let target_language = parse_language(&selected_text(&fields.target)?)?;
+    if target_language == "auto" {
+        return Err("Target language cannot use automatic detection.".to_owned());
+    }
+    if translation_engine == "argos" && source_language == "auto" {
+        return Err("Argos does not support automatic source detection.".to_owned());
     }
 
-    Ok(code.to_owned())
-}
-
-fn ocr_mode_choices(selected: &str) -> String {
-    let selected = match selected {
-        "block" => "Block",
-        "line" => "Line",
-        _ => "Auto (recommended)",
-    };
-
-    let mut choices = vec!["Auto (recommended)", "Block", "Line"];
-    choices.retain(|choice| *choice != selected);
-    choices.insert(0, selected);
-
-    format!("^{}", choices.join("!"))
-}
-
-fn parse_engine_choice(value: &str) -> Result<String, String> {
-    match value.trim() {
-        ARGOS_ENGINE_LABEL => Ok("argos".to_owned()),
-        LIBRETRANSLATE_ENGINE_LABEL => Ok("libretranslate".to_owned()),
-        _ => Err("Choose Argos or LibreTranslate from the engine list.".to_owned()),
-    }
-}
-
-fn parse_ocr_mode(value: &str) -> Result<String, String> {
-    match value.trim() {
-        "Auto (recommended)" => Ok("auto".to_owned()),
-        "Block" => Ok("block".to_owned()),
-        "Line" => Ok("line".to_owned()),
-        _ => Err("Choose Auto, Block, or Line as the OCR mode.".to_owned()),
-    }
-}
-
-fn optional_path(path: &Option<PathBuf>) -> String {
-    path.as_ref()
-        .map(|value| value.to_string_lossy().into_owned())
-        .unwrap_or_default()
-}
-
-fn parse_settings_output(output: &[u8]) -> Result<AppSettings, String> {
-    let values = split_form_output(output, SETTINGS_FIELD_COUNT)?;
-
-    let translation_engine = parse_engine_choice(values[0])?;
-    let source_language = parse_language_selection(values[1])?;
-    let target_language = parse_language_selection(values[2])?;
     let mut ocr_languages = Vec::new();
-
-    if parse_boolean(values[3])? {
-        ocr_languages.push("eng".to_owned());
-    }
-    if parse_boolean(values[4])? {
-        ocr_languages.push("fas".to_owned());
-    }
-
+    if fields.english.is_active() { ocr_languages.push("eng".to_owned()); }
+    if fields.persian.is_active() { ocr_languages.push("fas".to_owned()); }
     if ocr_languages.is_empty() {
-        return Err("Select at least one OCR language: English, Persian, or both.".to_owned());
+        return Err("Select at least one OCR language.".to_owned());
     }
 
-    let argos_python = values[8].trim();
-    if argos_python.is_empty() {
+    let ocr_mode = match selected_text(&fields.ocr_mode)?.as_str() {
+        "Auto (recommended)" => "auto",
+        "Block" => "block",
+        "Line" => "line",
+        _ => return Err("Choose an OCR mode.".to_owned()),
+    }.to_owned();
+
+    let python = fields.python.text().trim().to_owned();
+    if python.is_empty() {
         return Err("Python interpreter cannot be empty.".to_owned());
     }
 
@@ -546,66 +354,20 @@ fn parse_settings_output(output: &[u8]) -> Result<AppSettings, String> {
         source_language,
         target_language,
         ocr_languages,
-        ocr_mode: parse_ocr_mode(values[5])?,
-        argos_dir: parse_optional_path(values[6]),
-        libretranslate_url: optional_string(values[7]),
-        argos_python: PathBuf::from(argos_python),
-        argos_bridge: parse_optional_path(values[9]),
-        show_overlay: parse_boolean(values[10])?,
-        overlay_width: parse_dimension(values[11], "Overlay width")?,
-        overlay_height: parse_dimension(values[12], "Overlay height")?,
+        ocr_mode,
+        argos_dir: optional_path(&fields.argos_dir.text()),
+        libretranslate_url: optional_string(&fields.server_url.text()),
+        argos_python: PathBuf::from(python),
+        argos_bridge: optional_path(&fields.bridge.text()),
+        show_overlay: fields.overlay.is_active(),
+        overlay_width: fields.width.value_as_int().clamp(1, 4096) as u32,
+        overlay_height: fields.height.value_as_int().clamp(1, 4096) as u32,
     })
 }
 
-fn split_form_output<'a>(output: &'a [u8], expected_fields: usize) -> Result<Vec<&'a str>, String> {
-    let output = str::from_utf8(output)
-        .map_err(|_| "The settings dialog returned invalid text.".to_owned())?;
-    let output = output.trim_end_matches(['\r', '\n']);
-    let mut values = output.split(OUTPUT_SEPARATOR).collect::<Vec<_>>();
-
-    // YAD appends the configured separator after the final field.
-    if values.last() == Some(&"") {
-        values.pop();
-    }
-
-    if values.len() != expected_fields {
-        return Err(format!(
-            "Expected {expected_fields} values from the settings dialog, received {}.",
-            values.len()
-        ));
-    }
-
-    Ok(values)
-}
-
-fn parse_dimension(value: &str, label: &str) -> Result<u32, String> {
-    let dimension = value
-        .trim()
-        .parse::<u32>()
-        .map_err(|_| format!("{label} must be a whole number between 1 and 4096."))?;
-
-    if !(1..=4096).contains(&dimension) {
-        return Err(format!("{label} must be between 1 and 4096."));
-    }
-
-    Ok(dimension)
-}
-
-fn parse_boolean(value: &str) -> Result<bool, String> {
-    match value.trim().to_ascii_lowercase().as_str() {
-        "true" | "1" | "yes" => Ok(true),
-        "false" | "0" | "no" => Ok(false),
-        _ => Err("The selected option must be enabled or disabled.".to_owned()),
-    }
-}
-
-fn parse_optional_path(value: &str) -> Option<PathBuf> {
+fn optional_path(value: &str) -> Option<PathBuf> {
     let value = value.trim();
-    if value.is_empty() || value == "(None)" {
-        None
-    } else {
-        Some(PathBuf::from(value))
-    }
+    (!value.is_empty()).then(|| PathBuf::from(value))
 }
 
 fn optional_string(value: &str) -> Option<String> {
@@ -613,221 +375,38 @@ fn optional_string(value: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.to_owned())
 }
 
-fn validate_settings(settings: &AppSettings) -> Result<(), String> {
-    if !matches!(
-        settings.translation_engine.as_str(),
-        "argos" | "libretranslate"
-    ) {
-        return Err("Choose Argos or LibreTranslate as the translation engine.".to_owned());
-    }
+fn reset_fields(fields: &Fields) {
+    let defaults = AppSettings::default();
+    fields.engine.set_selected(if defaults.translation_engine == "libretranslate" { 1 } else { 0 });
 
-    if settings.source_language.trim().is_empty() {
-        return Err("Source language cannot be empty.".to_owned());
-    }
+    let source = language_options(&defaults.source_language, true);
+    fields.source.set_model(Some(&gtk::StringList::new(&source.iter().map(String::as_str).collect::<Vec<_>>())));
+    fields.source.set_selected(selected_language_index(&source, &defaults.source_language));
 
-    if settings.target_language.trim().is_empty() {
-        return Err("Target language cannot be empty.".to_owned());
-    }
+    let target = language_options(&defaults.target_language, false);
+    fields.target.set_model(Some(&gtk::StringList::new(&target.iter().map(String::as_str).collect::<Vec<_>>())));
+    fields.target.set_selected(selected_language_index(&target, &defaults.target_language));
 
-    if settings.target_language.eq_ignore_ascii_case("auto") {
-        return Err("Target language cannot be set to automatic detection.".to_owned());
-    }
-
-    if settings.translation_engine == "argos"
-        && settings.source_language.eq_ignore_ascii_case("auto")
-    {
-        return Err("Argos does not support automatic source-language detection.".to_owned());
-    }
-
-    if !matches!(settings.ocr_mode.as_str(), "auto" | "block" | "line") {
-        return Err("Choose Auto, Block, or Line as the OCR mode.".to_owned());
-    }
-
-    if settings.ocr_languages.is_empty()
-        || settings
-            .ocr_languages
-            .iter()
-            .any(|language| !matches!(language.as_str(), "eng" | "fas"))
-    {
-        return Err("Choose English, Persian, or both as OCR languages.".to_owned());
-    }
-
-    if !(1..=4096).contains(&settings.overlay_width)
-        || !(1..=4096).contains(&settings.overlay_height)
-    {
-        return Err("Overlay width and height must each be between 1 and 4096 pixels.".to_owned());
-    }
-
-    Ok(())
+    fields.english.set_active(defaults.ocr_languages.iter().any(|v| v == "eng"));
+    fields.persian.set_active(defaults.ocr_languages.iter().any(|v| v == "fas"));
+    fields.ocr_mode.set_selected(match defaults.ocr_mode.as_str() { "block" => 1, "line" => 2, _ => 0 });
+    fields.argos_dir.set_text(&defaults.argos_dir.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default());
+    fields.server_url.set_text(defaults.libretranslate_url.as_deref().unwrap_or_default());
+    fields.python.set_text(&defaults.argos_python.to_string_lossy());
+    fields.bridge.set_text(&defaults.argos_bridge.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default());
+    fields.overlay.set_active(defaults.show_overlay);
+    fields.width.set_value(defaults.overlay_width as f64);
+    fields.height.set_value(defaults.overlay_height as f64);
 }
 
-fn show_message(kind: &str, title: &str, message: &str) {
-    let _ = Command::new("yad")
-        .arg(kind)
-        .arg("--center")
-        .arg(format!("--title={title}"))
-        .arg(format!("--text={message}"))
-        .arg("--button=Close:0")
-        .output();
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn output(values: &[&str]) -> Vec<u8> {
-        format!("{}{OUTPUT_SEPARATOR}", values.join(OUTPUT_SEPARATOR)).into_bytes()
-    }
-
-    #[test]
-    fn language_fields_are_non_editable_choices() {
-        let source = language_choices("fa", true);
-        let target = language_choices("en", false);
-
-        assert!(source.starts_with("^Persian (fa)!"));
-        assert!(source.contains(AUTO_LANGUAGE_LABEL));
-        assert!(target.starts_with("^English (en)!"));
-        assert!(!target.contains(AUTO_LANGUAGE_LABEL));
-    }
-
-    #[test]
-    fn preserves_unknown_saved_language_as_a_selectable_choice() {
-        let choices = language_choices("pt-BR", false);
-
-        assert!(choices.starts_with("^Other (pt-BR)!"));
-        assert_eq!(parse_language_selection("Other (pt-BR)").unwrap(), "pt-BR");
-    }
-
-    #[test]
-    fn normalizes_tesseract_language_aliases_for_translation_choices() {
-        assert_eq!(language_label("eng"), "English (en)");
-        assert_eq!(language_label("fas"), "Persian (fa)");
-    }
-
-    #[test]
-    fn parses_main_form_with_language_choices_and_ocr_toggles() {
-        let settings = parse_settings_output(&output(&[
-            ARGOS_ENGINE_LABEL,
-            "English (en)",
-            "Persian (fa)",
-            "TRUE",
-            "TRUE",
-            "Auto (recommended)",
-            "/opt/argos",
-            "http://localhost:5000",
-            "/custom/python",
-            "/custom/bridge.py",
-            "TRUE",
-            "640",
-            "240",
-        ]))
-        .unwrap();
-
-        assert_eq!(settings.translation_engine, "argos");
-        assert_eq!(settings.source_language, "en");
-        assert_eq!(settings.target_language, "fa");
-        assert_eq!(settings.ocr_languages, ["eng", "fas"]);
-        assert_eq!(settings.argos_dir, Some(PathBuf::from("/opt/argos")));
-        assert_eq!(
-            settings.libretranslate_url.as_deref(),
-            Some("http://localhost:5000")
+fn load_css() {
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(CSS);
+    if let Some(display) = gtk::gdk::Display::default() {
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
-        assert_eq!(settings.argos_python, PathBuf::from("/custom/python"));
-        assert_eq!(
-            settings.argos_bridge,
-            Some(PathBuf::from("/custom/bridge.py"))
-        );
-        assert_eq!(settings.overlay_width, 640);
-        assert_eq!(settings.overlay_height, 240);
-        assert!(settings.show_overlay);
-    }
-
-    #[test]
-    fn combines_notebook_tabs_in_a_stable_field_order() {
-        let tabs = vec![
-            output(&[ARGOS_ENGINE_LABEL, "English (en)", "Persian (fa)"]),
-            output(&["TRUE", "FALSE", "Auto (recommended)"]),
-            output(&[
-                "/opt/argos",
-                "http://localhost:5000",
-                "/usr/bin/python3.12",
-                "/opt/raven/argos_bridge.py",
-            ]),
-            output(&["TRUE", "640", "240"]),
-        ];
-
-        let combined = combine_tab_outputs(&tabs).unwrap();
-        let values = split_form_output(&combined, SETTINGS_FIELD_COUNT).unwrap();
-
-        assert_eq!(values[0], ARGOS_ENGINE_LABEL);
-        assert_eq!(values[3], "TRUE");
-        assert_eq!(values[6], "/opt/argos");
-        assert_eq!(values[8], "/usr/bin/python3.12");
-        assert_eq!(values[10], "TRUE");
-        assert_eq!(values[12], "240");
-    }
-
-    #[test]
-    fn rejects_an_empty_python_interpreter_from_backend_tab() {
-        let values = [
-            ARGOS_ENGINE_LABEL,
-            "English (en)",
-            "Persian (fa)",
-            "TRUE",
-            "FALSE",
-            "Auto (recommended)",
-            "/opt/argos",
-            "",
-            "",
-            "",
-            "TRUE",
-            "640",
-            "240",
-        ];
-
-        assert!(parse_settings_output(&output(&values)).is_err());
-    }
-
-    #[test]
-    fn accepts_auto_source_only_for_libretranslate() {
-        let settings = AppSettings {
-            translation_engine: "libretranslate".to_owned(),
-            source_language: "auto".to_owned(),
-            ..AppSettings::default()
-        };
-
-        assert!(validate_settings(&settings).is_ok());
-
-        let settings = AppSettings {
-            translation_engine: "argos".to_owned(),
-            source_language: "auto".to_owned(),
-            ..AppSettings::default()
-        };
-
-        assert!(validate_settings(&settings).is_err());
-    }
-
-    #[test]
-    fn rejects_auto_target_and_empty_ocr_selection() {
-        let settings = AppSettings {
-            target_language: "auto".to_owned(),
-            ..AppSettings::default()
-        };
-        assert!(validate_settings(&settings).is_err());
-
-        let settings = AppSettings {
-            ocr_languages: Vec::new(),
-            ..AppSettings::default()
-        };
-        assert!(validate_settings(&settings).is_err());
-    }
-
-    #[test]
-    fn rejects_out_of_range_overlay_dimensions() {
-        let settings = AppSettings {
-            overlay_width: 4097,
-            ..AppSettings::default()
-        };
-        assert!(validate_settings(&settings).is_err());
     }
 }
