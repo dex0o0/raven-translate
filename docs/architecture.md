@@ -21,8 +21,10 @@ The separate `raven-config` binary presents the shared settings in a styled
 YAD notebook with Translation, OCR, Backend, and Overlay tabs, then saves them
 with `raven-settings`. Language choices are non-editable name/code dropdowns;
 OCR languages are independent toggles. Argos execution paths and the
-LibreTranslate endpoint are grouped in the Backend tab. The main `raven`
-binary reads those same preferences on its next run.
+LibreTranslate endpoint are grouped in the Backend tab. Because YAD embeds tab
+processes with GTK's X11-only `GtkPlug`/`GtkSocket` widgets, the notebook and
+plug processes select the X11 backend (XWayland on Wayland sessions). The main
+`raven` binary reads those same preferences on its next run.
 
 No shell is used for the capture commands, and the screen capture pipeline does not create a temporary image file. The CLI materializes the embedded Argos bridge script in the system temporary directory only when Argos is selected and no custom bridge path is configured.
 
