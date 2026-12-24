@@ -71,10 +71,9 @@ fn run() -> Result<(), Box<dyn Error>> {
             Some(1 | 252) => return Ok(()),
             Some(2) => settings = AppSettings::default(),
             Some(code) => {
-                return Err(io::Error::other(format!(
-                    "settings dialog exited with status {code}"
-                ))
-                .into());
+                return Err(
+                    io::Error::other(format!("settings dialog exited with status {code}")).into(),
+                );
             }
             None => {
                 return Err(io::Error::other("settings dialog was terminated by a signal").into());
@@ -372,10 +371,7 @@ mod tests {
 
     #[test]
     fn rejects_unsupported_ocr_languages_and_deduplicates_aliases() {
-        assert_eq!(
-            parse_ocr_languages("en+fas+eng").unwrap(),
-            ["eng", "fas"]
-        );
+        assert_eq!(parse_ocr_languages("en+fas+eng").unwrap(), ["eng", "fas"]);
         assert!(parse_ocr_languages("eng+deu").is_err());
         assert!(parse_ocr_languages("").is_err());
     }
