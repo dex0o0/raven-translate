@@ -149,7 +149,17 @@ fn run() -> Result<(), Box<dyn Error>> {
                     }
                 }
             }
-            Some(1 | 252) => return Ok(()),
+            Some(1 | 252) => {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let detail = stderr.trim();
+                if detail.is_empty() {
+                    return Ok(());
+                }
+                return Err(io::Error::other(format!(
+                    "settings dialog could not open or was closed with diagnostics: {detail}"
+                ))
+                .into());
+            }
             Some(2) => settings = AppSettings::default(),
             Some(code) => {
                 let stderr = String::from_utf8_lossy(&output.stderr);
