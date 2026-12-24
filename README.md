@@ -80,7 +80,7 @@ cargo run -p raven-app --bin raven-config
 
 The editor is split into four real YAD notebook tabs: **Translation**, **OCR**, **Backend**, and **Overlay**. Source and target languages use non-editable dropdowns with language names and codes; automatic source detection is available for LibreTranslate. OCR languages are independent English/Persian toggles instead of a typed `eng+fas` string. On Wayland, the notebook uses XWayland because GTK's cross-process plug/socket widgets are X11-only.
 
-The **Backend** tab keeps the Argos model folder, LibreTranslate URL, Python interpreter, and optional bridge script together. These are distinct engine settings, not duplicates. The **Overlay** tab contains visibility and independent width/height controls. Compact GTK styling and a smaller window keep the controls from dominating the editor.
+The **Backend** tab keeps the Argos model folder, LibreTranslate URL, Python interpreter, and optional bridge script together. These are distinct engine settings, not duplicates. The **Overlay** tab contains visibility and independent width/height controls. The editor uses compact controls and plain text tabs/buttons without decorative icons or oversized field tooltips.
 
 **Save changes** updates the same XDG configuration file used by `raven`; **Restore defaults** only resets the form until you save. The available language list is a picker, not a guarantee that every language pair exists in the selected Argos models or LibreTranslate server.
 
