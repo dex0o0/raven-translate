@@ -18,7 +18,7 @@ const HELP: &str = "\
 Raven Translate
 
 USAGE:
-    raven [OPTIONS]
+    raven-translate [OPTIONS]
 
 OPTIONS:
     --source-language <LANG>   Source language (default from settings: en)
@@ -88,6 +88,17 @@ impl EnvironmentOverrides {
             libretranslate_api_key: env::var("RAVEN_LIBRETRANSLATE_API_KEY").ok(),
         }
     }
+}
+
+/// Loads the same persisted settings file edited by the raven-config GUI,
+/// then applies environment variables and explicit CLI arguments in order.
+fn load_options_from_path(
+    args: &[String],
+    settings_path: impl AsRef<Path>,
+    environment: EnvironmentOverrides,
+) -> Result<Options, Box<dyn Error>> {
+    let settings = AppSettings::load_from(settings_path)?;
+    Ok(Options::parse_with_settings(args, settings, environment)?)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -400,10 +411,10 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
-    let settings = AppSettings::load_default()?;
+    let settings_path = AppSettings::default_path()?;
     let environment = EnvironmentOverrides::from_process_env();
-    let options = Options::parse_with_settings(&args, settings, environment)
-        .map_err(|error| CliError(format!("{error}\n\nRun 'raven --help' for usage.")))?;
+    let options = load_options_from_path(&args, settings_path, environment)
+        .map_err(|error| CliError(format!("{error}\n\nRun 'raven-translate --help' for usage.")))?;
 
     if options.save_settings {
         options.to_app_settings().save_default()?;
@@ -454,7 +465,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("raven: {error}");
+        eprintln!("raven-translate: {error}");
         std::process::exit(1);
     }
 }
@@ -603,6 +614,64 @@ mod tests {
             options.libretranslate_url.as_deref(),
             Some("https://translate.example")
         );
+    }
+
+    #[test]
+    fn loads_gui_saved_preferences_from_the_shared_config_file() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+        let directory = env::temp_dir().join(format!(
+            "raven-cli-settings-{}-{}",
+            std::process::id(),
+            TEST_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let settings_path = directory.join("settings.json");
+
+        let saved = AppSettings {
+            translation_engine: "libretranslate".to_owned(),
+            source_language: "auto".to_owned(),
+            target_language: "fa".to_owned(),
+            ocr_languages: vec!["fas".to_owned()],
+            ocr_mode: "line".to_owned(),
+            argos_dir: Some(PathBuf::from("/saved/argos")),
+            argos_python: PathBuf::from("/saved/python"),
+            argos_bridge: Some(PathBuf::from("/saved/bridge.py")),
+            libretranslate_url: Some("https://translate.example".to_owned()),
+            overlay_width: 920,
+            overlay_height: 510,
+            show_overlay: false,
+        };
+        saved.save_to(&settings_path).unwrap();
+
+        let options = load_options_from_path(
+            &[],
+            &settings_path,
+            EnvironmentOverrides::default(),
+        )
+        .unwrap();
+
+        assert_eq!(options.engine, EngineChoice::LibreTranslate);
+        assert_eq!(options.source_language, Language::Auto);
+        assert_eq!(options.target_language, Language::Persian);
+        assert_eq!(options.ocr_languages, vec![OcrLanguage::Persian]);
+        assert_eq!(options.ocr_mode, PageSegmentationMode::SingleLine);
+        assert_eq!(options.argos_dir, Some(PathBuf::from("/saved/argos")));
+        assert_eq!(options.argos_python, PathBuf::from("/saved/python"));
+        assert_eq!(
+            options.argos_bridge,
+            Some(PathBuf::from("/saved/bridge.py"))
+        );
+        assert_eq!(
+            options.libretranslate_url.as_deref(),
+            Some("https://translate.example")
+        );
+        assert_eq!(options.overlay_width, 920);
+        assert_eq!(options.overlay_height, 510);
+        assert!(!options.show_overlay);
+
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
