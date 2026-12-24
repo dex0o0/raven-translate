@@ -152,9 +152,14 @@ fn run() -> Result<(), Box<dyn Error>> {
             Some(1 | 252) => return Ok(()),
             Some(2) => settings = AppSettings::default(),
             Some(code) => {
-                return Err(
-                    io::Error::other(format!("settings dialog exited with status {code}")).into(),
-                );
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let detail = stderr.trim();
+                let message = if detail.is_empty() {
+                    format!("settings dialog exited with status {code}")
+                } else {
+                    format!("settings dialog exited with status {code}: {detail}")
+                };
+                return Err(io::Error::other(message).into());
             }
             None => {
                 return Err(io::Error::other("settings dialog was terminated by a signal").into());
@@ -259,14 +264,17 @@ fn run_settings_notebook(settings: &AppSettings) -> io::Result<Output> {
         }
     }
 
-    let mut output = Command::new("yad")
+    let mut notebook = Command::new("yad");
+    notebook
+        // YAD notebooks use GtkPlug/GtkSocket (XEmbed), which is X11-only.
+        // On Wayland, force both the notebook and its plugged tabs through XWayland.
+        .env("GDK_BACKEND", "x11")
         .arg("--notebook")
         .arg("--center")
         .arg("--width=700")
         .arg("--height=530")
         .arg("--borders=12")
-        .arg("--key")
-        .arg(&key)
+        .arg(format!("--key={key}"))
         .arg("--tab-pos=top")
         .arg("--active-tab=0")
         .arg("--title=Raven Translate · Preferences")
@@ -321,6 +329,7 @@ fn spawn_form_tab(
 
     let mut command = Command::new("yad");
     command
+        .env("GDK_BACKEND", "x11")
         .arg(format!("--plug={key}"))
         .arg(format!("--tabnum={tab_number}"))
         .arg("--form")
