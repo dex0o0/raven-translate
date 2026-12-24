@@ -146,7 +146,7 @@ raven-translate
 
 The legacy `raven` executable name remains available as a compatibility alias. The settings editor can be installed separately with `cargo install --path crates/app --bin raven-config`.
 
-The Argos Python interpreter and bridge can be overridden with `RAVEN_ARGOS_PYTHON` and `RAVEN_ARGOS_BRIDGE`. The bridge script is embedded in the CLI binary and materialized in the temporary directory when no override is provided.
+The Argos Python interpreter and bridge can be overridden with `RAVEN_ARGOS_PYTHON` and `RAVEN_ARGOS_BRIDGE`. The bridge script is embedded in the CLI binary and materialized in the temporary directory when no override is provided. The selected Python interpreter must have `argostranslate` installed; the CLI checks this before opening the screen-region selector and reports which interpreter needs configuration.
 
 ## Screen capture and OCR APIs
 
