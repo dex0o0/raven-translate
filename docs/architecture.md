@@ -17,7 +17,12 @@ The currently implemented application path is:
 9. `raven-app` prints the recognized and translated text and optionally invokes `raven-overlay`.
 10. `raven-overlay` passes the translated text to YAD and positions an always-on-top window below the selected screen region.
 
-The separate `raven-config` binary presents the shared settings through a styled, two-column YAD form and saves them with `raven-settings`. Language choices are presented as non-editable name/code dropdowns; OCR languages are independent toggles. Advanced Argos execution paths are kept in a second dialog. The main `raven` binary reads those same preferences on its next run.
+The separate `raven-config` binary presents the shared settings in a styled
+YAD notebook with Translation, OCR, Backend, and Overlay tabs, then saves them
+with `raven-settings`. Language choices are non-editable name/code dropdowns;
+OCR languages are independent toggles. Argos execution paths and the
+LibreTranslate endpoint are grouped in the Backend tab. The main `raven`
+binary reads those same preferences on its next run.
 
 No shell is used for the capture commands, and the screen capture pipeline does not create a temporary image file. The CLI materializes the embedded Argos bridge script in the system temporary directory only when Argos is selected and no custom bridge path is configured.
 
