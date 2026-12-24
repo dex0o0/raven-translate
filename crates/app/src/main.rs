@@ -425,4 +425,17 @@ mod tests {
             vec![OcrLanguage::English, OcrLanguage::Persian]
         );
     }
+
+    #[test]
+    fn materializes_and_cleans_up_embedded_argos_bridge() {
+        let (path, guard) = resolve_argos_bridge(None).unwrap();
+
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            ARGOS_BRIDGE_SCRIPT
+        );
+
+        drop(guard);
+        assert!(!path.exists());
+    }
 }
