@@ -344,8 +344,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn sends_image_bytes_to_tesseract_stdin() {
-        let tesseract = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/tesseract-stdin-success.sh");
+        let tesseract =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tesseract-stdin-success.sh");
         let config = OcrConfig::new(&tesseract);
         let result = extract_text_from_bytes_with_config(
             b"test-image-payload",
@@ -360,8 +360,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn reports_tesseract_stderr_when_process_fails() {
-        let tesseract = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/tesseract-stdin-failure.sh");
+        let tesseract =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tesseract-stdin-failure.sh");
         let config = OcrConfig::new(&tesseract);
         let result = extract_text_from_bytes_with_config(
             b"test-image-payload",
