@@ -824,6 +824,9 @@ version = "0.1.0"
 [[package]]
 name = "raven-overlay"
 version = "0.1.0"
+dependencies = [
+ "gtk4",
+]
 
 [[package]]
 name = "raven-settings"

@@ -9,7 +9,7 @@ Raven Translate is an experimental Linux/Wayland-first project for selecting an 
 
 The repository is a Rust workspace. Capture, OCR, translation, core orchestration, overlay, settings, and the command-line application are kept in separate crates or binaries so that each part can be developed and tested independently.
 
-> **Project status:** region capture, OCR, translation, positioned overlays, the CLI, persistent settings, and a graphical settings editor are implemented. A full translation-focused desktop workflow is still under development.
+> **Project status:** region capture, OCR, translation, native GTK4 overlays, the CLI, persistent settings, and a graphical settings editor are implemented. A full translation-focused desktop workflow is still under development.
 
 ## Current capabilities
 
@@ -17,7 +17,7 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 - **In-memory OCR:** pass captured PNG bytes to Tesseract through standard input, avoiding an intermediate screenshot file.
 - **Core recognition and translation APIs:** capture a selected region, recognize its text, and translate it through one `raven-core` call.
 - **Translation backends:** an offline Argos Translate bridge and a LibreTranslate-compatible HTTP backend.
-- **Translation overlay:** display translated text in an always-on-top YAD window positioned below the selected screen region.
+- **Translation overlay:** display translated text in a native GTK4 window with copy, close, scrolling, and automatic timeout.
 - **CLI application:** run the full capture → OCR → translation → overlay workflow with the `raven-translate` command.
 - **Graphical settings editor:** configure translation, OCR, backend paths, and overlay preferences through a native GTK4 settings window.
 - **Persistent settings:** a shared AppSettings model with XDG-aware JSON storage, used by both the CLI and graphical editor.
@@ -32,7 +32,7 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 | `raven-ocr` | Tesseract-based OCR for image paths and in-memory image bytes. |
 | `raven-translation` | Shared translation types and Argos / LibreTranslate engines. |
 | `raven-core` | Public API for composing screen capture, OCR, and translation. |
-| `raven-overlay` | Displays translated text in a positioned YAD overlay. |
+| `raven-overlay` | Displays translated text in a native GTK4 window. |
 | `raven-settings` | Shared persistent application preferences with XDG-aware JSON storage. |
 
 More detail: [Architecture](docs/architecture.md), [Development guide](docs/development.md), [Translation engines](docs/translation.md), [Overlay](docs/overlay.md), and [Persistent settings](docs/settings.md).
@@ -43,8 +43,7 @@ More detail: [Architecture](docs/architecture.md), [Development guide](docs/deve
 - A Linux Wayland session for interactive region capture.
 - `slurp` and `grim` available in `PATH`.
 - Tesseract OCR and the language data for the languages you want to recognize.
-- GTK4 development libraries for the graphical settings editor.
-- YAD (`yad`) for the translation overlay.
+- GTK4 development libraries for the graphical settings editor and translation overlay.
 - Python 3 and the `argostranslate` package only when using the Argos backend.
 - An Argos data directory containing the required installed language models, configured with `--argos-dir` or `RAVEN_ARGOS_DIR`.
 - Access to a LibreTranslate-compatible server only when using that backend.
@@ -98,7 +97,7 @@ cargo run -p raven-app --bin raven-translate -- \
   --argos-dir /path/to/argos-data
 ```
 
-The `raven-translate` command selects a screen region, captures it, recognizes the text, translates it, prints both texts, and displays the translation in YAD.
+The `raven-translate` command selects a screen region, captures it, recognizes the text, translates it, prints both texts, and displays the translation in a native GTK4 window.
 
 The CLI reads saved preferences from
 `$XDG_CONFIG_HOME/raven-translate/settings.json` (or
@@ -119,7 +118,7 @@ Useful options:
 | `--ocr-mode auto` | Select Tesseract page segmentation: `auto`, `block`, or `line`. |
 | `--overlay-width 480` | Set the overlay width in pixels (default: 480). |
 | `--overlay-height 160` | Set the overlay height in pixels (default: 160). |
-| `--no-overlay` | Print the result without starting YAD. |
+| `--no-overlay` | Print the result without opening the GTK4 overlay window. |
 | `--overlay` | Show the overlay even when it is disabled in saved settings. |
 | `--save-settings` | Save the effective non-secret settings for future runs. |
 | `--help` | Show all available options. |
