@@ -85,7 +85,7 @@ engine-specific settings. The notebook's **Save changes** button saves all
 tabs together; **Restore defaults** resets every tab without writing the
 settings file until Save is pressed.
 
-YAD is a runtime dependency for this binary. The editor intentionally does not expose API keys; configure `RAVEN_LIBRETRANSLATE_API_KEY` in the environment. The offered language list does not guarantee that the configured offline models or remote server support every language pair.
+YAD is a runtime dependency for this binary. In Wayland sessions, the notebook uses GTK's X11 backend through XWayland because `GtkPlug`/`GtkSocket` embedding is X11-only; ensure XWayland is installed and available. The editor intentionally does not expose API keys; configure `RAVEN_LIBRETRANSLATE_API_KEY` in the environment. The offered language list does not guarantee that the configured offline models or remote server support every language pair.
 
 ## Testing with real Wayland tools
 
