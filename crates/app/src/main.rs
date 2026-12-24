@@ -413,8 +413,11 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let settings_path = AppSettings::default_path()?;
     let environment = EnvironmentOverrides::from_process_env();
-    let options = load_options_from_path(&args, settings_path, environment)
-        .map_err(|error| CliError(format!("{error}\n\nRun 'raven-translate --help' for usage.")))?;
+    let options = load_options_from_path(&args, settings_path, environment).map_err(|error| {
+        CliError(format!(
+            "{error}\n\nRun 'raven-translate --help' for usage."
+        ))
+    })?;
 
     if options.save_settings {
         options.to_app_settings().save_default()?;
@@ -645,12 +648,8 @@ mod tests {
         };
         saved.save_to(&settings_path).unwrap();
 
-        let options = load_options_from_path(
-            &[],
-            &settings_path,
-            EnvironmentOverrides::default(),
-        )
-        .unwrap();
+        let options =
+            load_options_from_path(&[], &settings_path, EnvironmentOverrides::default()).unwrap();
 
         assert_eq!(options.engine, EngineChoice::LibreTranslate);
         assert_eq!(options.source_language, Language::Auto);
