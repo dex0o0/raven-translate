@@ -344,45 +344,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn sends_image_bytes_to_tesseract_stdin() {
-        use std::{
-            fs,
-            os::unix::fs::PermissionsExt,
-            sync::atomic::{AtomicU64, Ordering},
-        };
-
-        static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
-
-        let test_dir = std::env::temp_dir().join(format!(
-            "raven-ocr-stdin-test-{}-{}",
-            std::process::id(),
-            TEST_COUNTER.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&test_dir).unwrap();
-
-        let script = test_dir.join("tesseract.tmp");
-        let tesseract = test_dir.join("tesseract");
-        fs::write(
-            &script,
-            r#"#!/bin/sh
-[ "$#" -eq 6 ] || exit 41
-[ "$1" = "stdin" ] || exit 42
-[ "$2" = "stdout" ] || exit 43
-[ "$3" = "-l" ] || exit 44
-[ "$4" = "eng+fas" ] || exit 45
-[ "$5" = "--psm" ] || exit 46
-[ "$6" = "6" ] || exit 47
-payload="$(cat)"
-[ "$payload" = "test-image-payload" ] || exit 48
-printf 'recognized text\n'
-"#,
-        )
-        .unwrap();
-
-        let mut permissions = fs::metadata(&script).unwrap().permissions();
-        permissions.set_mode(0o755);
-        fs::set_permissions(&script, permissions).unwrap();
-        fs::rename(&script, &tesseract).unwrap();
-
+        let tesseract = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/tesseract-stdin-success.sh");
         let config = OcrConfig::new(&tesseract);
         let result = extract_text_from_bytes_with_config(
             b"test-image-payload",
@@ -391,40 +354,14 @@ printf 'recognized text\n'
             &config,
         );
 
-        let _ = fs::remove_dir_all(&test_dir);
-
         assert_eq!(result.unwrap(), "recognized text");
     }
 
     #[cfg(unix)]
     #[test]
     fn reports_tesseract_stderr_when_process_fails() {
-        use std::{
-            fs,
-            os::unix::fs::PermissionsExt,
-            sync::atomic::{AtomicU64, Ordering},
-        };
-
-        static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
-
-        let test_dir = std::env::temp_dir().join(format!(
-            "raven-ocr-failure-test-{}-{}",
-            std::process::id(),
-            TEST_COUNTER.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&test_dir).unwrap();
-
-        let tesseract = test_dir.join("tesseract");
-        fs::write(
-            &tesseract,
-            "#!/bin/sh\ncat >/dev/null\necho 'mock OCR failure' >&2\nexit 2\n",
-        )
-        .unwrap();
-
-        let mut permissions = fs::metadata(&tesseract).unwrap().permissions();
-        permissions.set_mode(0o755);
-        fs::set_permissions(&tesseract, permissions).unwrap();
-
+        let tesseract = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/tesseract-stdin-failure.sh");
         let config = OcrConfig::new(&tesseract);
         let result = extract_text_from_bytes_with_config(
             b"test-image-payload",
@@ -432,8 +369,6 @@ printf 'recognized text\n'
             PageSegmentationMode::Auto,
             &config,
         );
-
-        let _ = fs::remove_dir_all(&test_dir);
 
         assert!(matches!(
             result,
