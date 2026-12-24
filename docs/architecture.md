@@ -15,7 +15,7 @@ The currently implemented application path is:
 7. `raven-ocr` sends the bytes to Tesseract through stdin and returns recognized text.
 8. `raven-core` sends the recognized text to the selected `raven-translation` engine and retains the region geometry.
 9. `raven-app` prints the recognized and translated text and optionally invokes `raven-overlay`.
-10. `raven-overlay` passes the translated text to YAD and positions an always-on-top window below the selected screen region.
+10. `raven-overlay` opens a native GTK4 window with a scrollable translation view, clipboard copy, close action, and automatic timeout.
 
 The separate `raven-config` binary presents the shared settings in a native
 GTK4 window with Translation, OCR, Backend, and Overlay tabs, then saves them
@@ -74,10 +74,10 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 
 ### `raven-overlay`
 
-- Displays translated text through the external YAD utility.
-- Places the window below the selected region using the geometry returned by `raven-core`.
-- Supports custom YAD executable paths, window dimensions, timeout, and vertical offset.
-- Does not add a GUI toolkit dependency to the Rust workspace.
+- Displays translated text in a native GTK4 window.
+- Provides a scrollable read-only text view with Copy and Close actions.
+- Supports configurable initial dimensions and automatic timeout.
+- Leaves top-level window placement and stacking to the Wayland compositor; arbitrary positioning is not available to clients.
 
 ### `raven-settings`
 
