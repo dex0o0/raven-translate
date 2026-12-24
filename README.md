@@ -9,7 +9,7 @@ Raven Translate is an experimental Linux/Wayland-first project for selecting an 
 
 The repository is a Rust workspace. Capture, OCR, translation, core orchestration, overlay, and the command-line application are kept in separate crates so that each part can be developed and tested independently.
 
-> **Project status:** the region-capture, OCR, translation, positioned overlay, and first runnable CLI workflow are implemented. A graphical settings interface and persistent application settings are still under development.
+> **Project status:** the region-capture, OCR, translation, positioned overlay, runnable CLI, and persistent CLI settings are implemented. A graphical settings interface is still under development.
 
 ## Current capabilities
 
@@ -19,7 +19,7 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 - **Translation backends:** an offline Argos Translate bridge and a LibreTranslate-compatible HTTP backend.
 - **Translation overlay:** display translated text in an always-on-top YAD window positioned below the selected screen region.
 - **CLI application:** run the full capture → OCR → translation → overlay workflow with the `raven` command.
-- **Persistent settings API:** a shared AppSettings model with XDG-aware JSON load/save support in raven-settings; CLI/GUI integration is a follow-up step.
+- **Persistent settings:** a shared AppSettings model with XDG-aware JSON storage, loaded by the CLI and optionally updated with `--save-settings`.
 - **Portable tests and CI:** core tests use mock executables; the default test suite does not require a live Wayland session or installed translation models.
 
 ## Workspace layout
@@ -32,7 +32,7 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 | `raven-translation` | Shared translation types and Argos / LibreTranslate engines. |
 | `raven-core` | Public API for composing screen capture, OCR, and translation. |
 | `raven-overlay` | Displays translated text in a positioned YAD overlay window. |
-| `raven-settings` | Reserved for future persistent application configuration. |
+| `raven-settings` | Shared persistent application preferences with XDG-aware JSON storage. |
 
 More detail: [Architecture](docs/architecture.md), [Development guide](docs/development.md), [Translation engines](docs/translation.md), [Overlay](docs/overlay.md), and [Persistent settings](docs/settings.md).
 
@@ -82,6 +82,14 @@ cargo run -p raven-app -- \
 
 The command selects a screen region, captures it, recognizes the text, translates it, prints both texts, and displays the translation in YAD.
 
+The CLI reads saved preferences from
+`$XDG_CONFIG_HOME/raven-translate/settings.json` (or
+`~/.config/raven-translate/settings.json`). Source and target language flags
+can be omitted when configured in the settings file. Saved values are
+overridden by supported environment variables and then by explicit CLI flags.
+Use `--save-settings` to persist the effective settings; one-time overrides
+are not saved automatically. API keys remain environment-only.
+
 Useful options:
 
 | Option | Description |
@@ -93,6 +101,8 @@ Useful options:
 | `--overlay-width 480` | Set the overlay width in pixels (default: 480). |
 | `--overlay-height 160` | Set the overlay height in pixels (default: 160). |
 | `--no-overlay` | Print the result without starting YAD. |
+| `--overlay` | Show the overlay even when it is disabled in saved settings. |
+| `--save-settings` | Save the effective non-secret settings for future runs. |
 | `--help` | Show all available options. |
 
 For LibreTranslate:
