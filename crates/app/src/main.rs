@@ -299,7 +299,11 @@ fn run() -> Result<(), Box<dyn Error>> {
                 )
             })?;
             let (bridge, _bridge_guard) = resolve_argos_bridge(options.argos_bridge.as_deref())?;
-            let engine = ArgosEngine::new(options.argos_python.clone(), bridge, argos_dir.to_path_buf());
+            let engine = ArgosEngine::new(
+                options.argos_python.clone(),
+                bridge,
+                argos_dir.to_path_buf(),
+            );
             runtime.block_on(run_with_engine(&engine, &options))
         }
         EngineChoice::LibreTranslate => {
