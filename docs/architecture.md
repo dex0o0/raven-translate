@@ -69,7 +69,14 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 
 ### `raven-settings`
 
-The settings crate remains a placeholder for future persistent application configuration. The CLI currently takes per-run configuration from command-line options and environment variables.
+- Defines the shared `AppSettings` model for translation, OCR, backend paths,
+  LibreTranslate endpoint, and overlay preferences.
+- Loads and saves JSON under the user's XDG configuration directory, falling
+  back to `~/.config/raven-translate/settings.json`.
+- Creates parent directories and writes settings through a temporary file
+  followed by an atomic rename.
+- Does not store API keys; secrets remain in environment variables.
+- The current CLI is not yet wired to this persistence API.
 
 ## Workspace structure
 

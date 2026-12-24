@@ -19,6 +19,7 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 - **Translation backends:** an offline Argos Translate bridge and a LibreTranslate-compatible HTTP backend.
 - **Translation overlay:** display translated text in an always-on-top YAD window positioned below the selected screen region.
 - **CLI application:** run the full capture → OCR → translation → overlay workflow with the `raven` command.
+- **Persistent settings API:** a shared AppSettings model with XDG-aware JSON load/save support in raven-settings; CLI/GUI integration is a follow-up step.
 - **Portable tests and CI:** core tests use mock executables; the default test suite does not require a live Wayland session or installed translation models.
 
 ## Workspace layout
@@ -33,7 +34,7 @@ The repository is a Rust workspace. Capture, OCR, translation, core orchestratio
 | `raven-overlay` | Displays translated text in a positioned YAD overlay window. |
 | `raven-settings` | Reserved for future persistent application configuration. |
 
-More detail: [Architecture](docs/architecture.md), [Development guide](docs/development.md), [Translation engines](docs/translation.md), and [Overlay](docs/overlay.md).
+More detail: [Architecture](docs/architecture.md), [Development guide](docs/development.md), [Translation engines](docs/translation.md), [Overlay](docs/overlay.md), and [Persistent settings](docs/settings.md).
 
 ## Requirements
 
