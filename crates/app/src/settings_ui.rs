@@ -1,4 +1,4 @@
-use std::{cell::RefCell, path::PathBuf, rc::Rc};
+use std::path::PathBuf;
 
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Button, CheckButton, DropDown, Entry, FileChooserAction, FileChooserNative, Grid, Label, Notebook, Orientation, SpinButton};
