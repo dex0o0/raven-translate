@@ -3,6 +3,7 @@ use std::{
     error::Error,
     fmt,
     path::{Path, PathBuf},
+    process::Command,
 };
 
 use raven_core::{
@@ -372,6 +373,29 @@ fn resolve_argos_bridge(
     Ok((path.clone(), Some(EmbeddedBridge(path))))
 }
 
+/// Fail before region capture when the configured interpreter cannot import Argos.
+fn ensure_argos_available(python: &Path) -> Result<(), CliError> {
+    let output = Command::new(python)
+        .args(["-c", "import argostranslate.translate"])
+        .output()
+        .map_err(|error| {
+            CliError(format!(
+                "could not run the configured Python interpreter '{}': {error}",
+                python.display()
+            ))
+        })?;
+
+    if !output.status.success() {
+        return Err(CliError(format!(
+            "Argos is selected, but the configured Python interpreter '{}' cannot import              argostranslate. Open raven-config → Backend → Python interpreter and select              the interpreter from the virtual environment where argostranslate is installed.              You can verify it with: {} -c \"import argostranslate.translate\"",
+            python.display(),
+            python.display()
+        )));
+    }
+
+    Ok(())
+}
+
 async fn run_with_engine<E: TranslationEngine>(
     engine: &E,
     options: &Options,
@@ -436,6 +460,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                         .to_owned(),
                 )
             })?;
+            ensure_argos_available(&options.argos_python)?;
             let (bridge, _bridge_guard) = resolve_argos_bridge(options.argos_bridge.as_deref())?;
             let engine = ArgosEngine::new(
                 options.argos_python.clone(),
@@ -773,6 +798,50 @@ mod tests {
         assert_eq!(settings.source_language, "en");
         assert_eq!(settings.target_language, "fa");
         assert_eq!(settings.libretranslate_url, None);
+    }
+
+
+    #[cfg(unix)]
+    fn fake_python_interpreter(contents: &str) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+        let path = env::temp_dir().join(format!(
+            "raven-fake-python-{}-{}.sh",
+            std::process::id(),
+            TEST_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::write(&path, contents).unwrap();
+        let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&path, permissions).unwrap();
+        path
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn argos_preflight_accepts_an_interpreter_with_the_package() {
+        let interpreter = fake_python_interpreter("#!/bin/sh\nexit 0\n");
+
+        ensure_argos_available(&interpreter).unwrap();
+
+        std::fs::remove_file(interpreter).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn argos_preflight_explains_a_missing_python_package() {
+        let interpreter =
+            fake_python_interpreter("#!/bin/sh\necho 'No module named argostranslate' >&2\nexit 1\n");
+
+        let error = ensure_argos_available(&interpreter).unwrap_err();
+
+        assert!(error.to_string().contains("cannot import argostranslate"));
+        assert!(error.to_string().contains("raven-config"));
+        assert!(error.to_string().contains(&interpreter.display().to_string()));
+
+        std::fs::remove_file(interpreter).unwrap();
     }
 
     #[test]
