@@ -12,6 +12,8 @@ The currently implemented recognition path is:
 4. The PNG bytes are validated and retained in memory as `CapturedImage`.
 5. `raven-core` passes those bytes to `raven-ocr`.
 6. `raven-ocr` sends the bytes to Tesseract through stdin and returns recognized text.
+7. `raven-core` retains the original slurp geometry alongside the OCR and translation result.
+8. `raven-overlay` passes the translated text to YAD and positions an always-on-top window below the selected region.
 
 No shell is used for the capture commands, and the screen capture pipeline does not create a temporary image file.
 
@@ -20,6 +22,7 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 ### `raven-capture`
 
 - Owns `CaptureConfig`, `CapturedImage`, and `CaptureError`.
+- Keeps the selected slurp geometry available through `CapturedImage::geometry`.
 - Provides `capture_region` and `capture_region_with_config`.
 - Uses `slurp` for interactive geometry selection and `grim` for PNG capture.
 - Allows custom executable paths, which also makes command behavior testable with mock executables.
@@ -36,7 +39,9 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 
 - Provides the higher-level recognition API.
 - Exposes `recognize_image`, `recognize_image_with_options`, `recognize_region`, `recognize_region_with_mode`, and `recognize_region_with_config`.
-- Wraps capture and OCR failures in `CoreError`.
+- Provides `translate_region` and `translate_region_with_config` for the complete capture → OCR → translation flow.
+- Returns `region_geometry` with the recognized and translated text so presentation layers can position an overlay.
+- Wraps capture, OCR, and translation failures in `CoreError`.
 
 ### `raven-translation`
 
@@ -45,9 +50,16 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 - Provides a LibreTranslate-compatible HTTP engine.
 - Keeps backend-specific details behind the common engine interface.
 
-### `raven-overlay` and `raven-settings`
+### `raven-overlay`
 
-These crates establish workspace boundaries for future overlay presentation and application settings. They are currently placeholders and should not be described as finished user-facing features.
+- Displays translated text through the external YAD utility.
+- Places the window below the selected region using the geometry returned by `raven-core`.
+- Supports custom YAD executable paths, window dimensions, timeout, and vertical offset.
+- Does not add a GUI toolkit dependency to the Rust workspace.
+
+### `raven-settings`
+
+The settings crate remains a placeholder for future application configuration.
 
 ## Workspace structure
 

@@ -55,6 +55,8 @@ impl RegionTranslationRequest {
 pub struct RegionTranslationResult {
     pub recognized_text: String,
     pub translation: TranslationResponse,
+    /// Selected screen region in slurp format (x,y widthxheight).
+    pub region_geometry: String,
 }
 
 #[derive(Debug)]
@@ -174,10 +176,12 @@ pub async fn translate_region_with_config<E: TranslationEngine>(
     capture_config: &CaptureConfig,
     ocr_config: &OcrConfig,
 ) -> Result<RegionTranslationResult, CoreError> {
-    let recognized_text = recognize_region_with_config(
+    let image = capture_region_with_config(capture_config)?;
+    let region_geometry = image.geometry().to_owned();
+    let recognized_text = raven_ocr::extract_text_from_bytes_with_config(
+        image.as_png_bytes(),
         &request.ocr_languages,
         request.ocr_mode,
-        capture_config,
         ocr_config,
     )?;
 
@@ -191,6 +195,7 @@ pub async fn translate_region_with_config<E: TranslationEngine>(
     Ok(RegionTranslationResult {
         recognized_text,
         translation,
+        region_geometry,
     })
 }
 
@@ -290,6 +295,7 @@ mod tests {
 
         let result = result.expect("the complete pipeline should succeed");
         assert_eq!(result.recognized_text, "recognized words");
+        assert_eq!(result.region_geometry, "0,0 10x10");
         assert_eq!(
             result.translation.translated_text,
             "recognized words translated to fa"
