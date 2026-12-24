@@ -800,7 +800,6 @@ mod tests {
         assert_eq!(settings.libretranslate_url, None);
     }
 
-
     #[cfg(unix)]
     fn fake_python_interpreter(contents: &str) -> PathBuf {
         use std::os::unix::fs::PermissionsExt;
@@ -832,14 +831,19 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn argos_preflight_explains_a_missing_python_package() {
-        let interpreter =
-            fake_python_interpreter("#!/bin/sh\necho 'No module named argostranslate' >&2\nexit 1\n");
+        let interpreter = fake_python_interpreter(
+            "#!/bin/sh\necho 'No module named argostranslate' >&2\nexit 1\n",
+        );
 
         let error = ensure_argos_available(&interpreter).unwrap_err();
 
         assert!(error.to_string().contains("cannot import argostranslate"));
         assert!(error.to_string().contains("raven-config"));
-        assert!(error.to_string().contains(&interpreter.display().to_string()));
+        assert!(
+            error
+                .to_string()
+                .contains(&interpreter.display().to_string())
+        );
 
         std::fs::remove_file(interpreter).unwrap();
     }
