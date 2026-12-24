@@ -61,7 +61,7 @@ cargo run -p raven-app --bin raven-translate -- \
 
 The CLI selects a screen region, captures it, recognizes text, translates it, prints both texts, and opens the YAD overlay. Use `--no-overlay` to run the pipeline without YAD.
 
-The Argos directory must contain the `data`, `cache`, and `config` subdirectories used by Argos. Set `RAVEN_ARGOS_DIR` instead of passing `--argos-dir` to use an environment variable. The interpreter and bridge path can be overridden with `RAVEN_ARGOS_PYTHON` and `RAVEN_ARGOS_BRIDGE`.
+The Argos directory must contain the `data`, `cache`, and `config` subdirectories used by Argos. Set `RAVEN_ARGOS_DIR` instead of passing `--argos-dir` to use an environment variable. The interpreter and bridge path can be overridden with `RAVEN_ARGOS_PYTHON` and `RAVEN_ARGOS_BRIDGE`. The selected Python interpreter must also be the environment in which `argostranslate` is installed. The CLI checks this before starting screen capture; use the **Python interpreter** field in `raven-config` to point to that environment's `bin/python`.
 
 For LibreTranslate, pass `--engine libretranslate` and `--libretranslate-url`. An API key, when needed, is read from `RAVEN_LIBRETRANSLATE_API_KEY`.
 
