@@ -2,15 +2,14 @@ use std::{
     error::Error,
     io,
     path::PathBuf,
-    process::{Command, Output},
+    process::{Child, Command, Output, Stdio},
     str,
 };
 
 use raven_settings::AppSettings;
 
 const OUTPUT_SEPARATOR: &str = "\u{1f}";
-const MAIN_FIELD_COUNT: usize = 11;
-const ADVANCED_FIELD_COUNT: usize = 2;
+const SETTINGS_FIELD_COUNT: usize = 13;
 const ARGOS_ENGINE_LABEL: &str = "Argos · Offline";
 const LIBRETRANSLATE_ENGINE_LABEL: &str = "LibreTranslate · Server";
 const AUTO_LANGUAGE_LABEL: &str = "Detect automatically (auto)";
@@ -67,16 +66,18 @@ entry, combobox, spinbutton, textview {
     background-color: #121f31;
     color: #eaf5ff;
     border: 1px solid #31445e;
-    border-radius: 8px;
-    padding: 7px;
+    border-radius: 6px;
+    padding: 3px 6px;
+    min-height: 24px;
 }
 button {
     background-image: none;
     background-color: #1b2b41;
     color: #e5edf8;
     border: 1px solid #344d69;
-    border-radius: 8px;
-    padding: 8px 14px;
+    border-radius: 7px;
+    padding: 6px 12px;
+    min-height: 28px;
 }
 button.suggested-action {
     background-image: none;
@@ -85,6 +86,9 @@ button.suggested-action {
 }
 button:hover {
     background-color: #25415b;
+}
+notebook tab {
+    padding: 8px 14px;
 }
 "#;
 
@@ -112,15 +116,11 @@ fn run() -> Result<(), Box<dyn Error>> {
     };
 
     loop {
-        let output = run_main_form(&settings)?;
+        let output = run_settings_notebook(&settings)?;
 
         match output.status.code() {
             Some(0) => {
-                let candidate = match parse_main_form_output(
-                    &output.stdout,
-                    &settings.argos_python,
-                    settings.argos_bridge.clone(),
-                ) {
+                let candidate = match parse_settings_output(&output.stdout) {
                     Ok(settings) => settings,
                     Err(message) => {
                         show_message("--error", "Check your settings", &message);
@@ -151,45 +151,6 @@ fn run() -> Result<(), Box<dyn Error>> {
             }
             Some(1 | 252) => return Ok(()),
             Some(2) => settings = AppSettings::default(),
-            Some(3) => {
-                match parse_main_form_output(
-                    &output.stdout,
-                    &settings.argos_python,
-                    settings.argos_bridge.clone(),
-                ) {
-                    Ok(updated) => settings = updated,
-                    Err(message) => {
-                        show_message("--error", "Check your settings", &message);
-                        continue;
-                    }
-                }
-
-                let advanced = run_advanced_form(&settings)?;
-                match advanced.status.code() {
-                    Some(0) => match parse_advanced_form_output(&advanced.stdout) {
-                        Ok((python, bridge)) => {
-                            settings.argos_python = python;
-                            settings.argos_bridge = bridge;
-                        }
-                        Err(message) => {
-                            show_message("--error", "Check advanced settings", &message);
-                        }
-                    },
-                    Some(1 | 252) => {}
-                    Some(code) => {
-                        return Err(io::Error::other(format!(
-                            "advanced settings dialog exited with status {code}"
-                        ))
-                        .into());
-                    }
-                    None => {
-                        return Err(io::Error::other(
-                            "advanced settings dialog was terminated by a signal",
-                        )
-                        .into());
-                    }
-                }
-            }
             Some(code) => {
                 return Err(
                     io::Error::other(format!("settings dialog exited with status {code}")).into(),
@@ -202,87 +163,212 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 }
 
-fn run_main_form(settings: &AppSettings) -> io::Result<Output> {
-    let mut command = Command::new("yad");
-    command
-        .arg("--form")
+fn run_settings_notebook(settings: &AppSettings) -> io::Result<Output> {
+    let key = std::process::id().to_string();
+    let mut tabs = Vec::with_capacity(4);
+
+    let specifications: [(&str, &str, &[&str], Vec<String>); 4] = [
+        (
+            "Translation",
+            "Choose the translation engine and the languages Raven should work with.",
+            &[
+                "--field=Translation engine!Select the service that translates recognized text:CB",
+                "--field=Source language!Choose the language currently shown on screen:CB",
+                "--field=Target language!Choose the language you want to read:CB",
+            ],
+            vec![
+                engine_choices(&settings.translation_engine),
+                language_choices(&settings.source_language, true),
+                language_choices(&settings.target_language, false),
+            ],
+        ),
+        (
+            "OCR",
+            "Choose which scripts Tesseract should recognize and how screen text is segmented.",
+            &[
+                "--field=English!Recognize English text:CHK",
+                "--field=Persian!Recognize Persian text:CHK",
+                "--field=OCR mode!Auto works well for most mixed screen content:CB",
+            ],
+            vec![
+                if settings.ocr_languages.iter().any(|value| value == "eng" || value == "en") {
+                    "TRUE".to_owned()
+                } else {
+                    "FALSE".to_owned()
+                },
+                if settings.ocr_languages.iter().any(|value| value == "fas" || value == "fa") {
+                    "TRUE".to_owned()
+                } else {
+                    "FALSE".to_owned()
+                },
+                ocr_mode_choices(&settings.ocr_mode),
+            ],
+        ),
+        (
+            "Backend",
+            "Configure the offline Argos paths and the LibreTranslate server. Only the active engine uses its matching backend.",
+            &[
+                "--field=Argos model folder!Used by the offline engine:DIR",
+                "--field=LibreTranslate server URL!Used by the LibreTranslate engine",
+                "--field=Python interpreter!Executable used to launch Argos:CE",
+                "--field=External bridge script!Optional override; leave blank to use the embedded bridge:FL",
+            ],
+            vec![
+                optional_path(&settings.argos_dir),
+                settings.libretranslate_url.clone().unwrap_or_default(),
+                settings.argos_python.to_string_lossy().into_owned(),
+                optional_path(&settings.argos_bridge),
+            ],
+        ),
+        (
+            "Overlay",
+            "Control the floating translation window shown after a successful translation.",
+            &[
+                "--field=Show translation overlay!Display translated text in a floating window:CHK",
+                "--field=Overlay width (px)!Width of the floating translation window:NUM",
+                "--field=Overlay height (px)!Height of the floating translation window:NUM",
+            ],
+            vec![
+                if settings.show_overlay { "TRUE" } else { "FALSE" }.to_owned(),
+                format!("{}!1..4096!1", settings.overlay_width.clamp(1, 4096)),
+                format!("{}!1..4096!1", settings.overlay_height.clamp(1, 4096)),
+            ],
+        ),
+    ];
+
+    for (index, (heading, description, fields, values)) in
+        specifications.iter().enumerate()
+    {
+        match spawn_form_tab(&key, index + 1, heading, description, fields, values) {
+            Ok(child) => tabs.push(child),
+            Err(error) => {
+                stop_children(&mut tabs);
+                return Err(error);
+            }
+        }
+    }
+
+    let mut output = Command::new("yad")
+        .arg("--notebook")
         .arg("--center")
-        .arg("--fixed")
-        .arg("--width=880")
-        .arg("--height=610")
-        .arg("--borders=18")
-        .arg("--columns=2")
-        .arg("--homogeneous")
-        .arg("--align=left")
-        .arg("--buttons-layout=end")
-        .arg("--always-print-result")
+        .arg("--width=700")
+        .arg("--height=530")
+        .arg("--borders=12")
+        .arg("--key")
+        .arg(&key)
+        .arg("--tab-pos=top")
+        .arg("--active-tab=0")
         .arg("--title=Raven Translate · Preferences")
         .arg("--window-icon=preferences-system")
         .arg("--image=preferences-system")
         .arg("--text-align=left")
-        .arg("--text-width=76")
-        .arg("--text=<span size='x-large' weight='bold' foreground='#67e8f9'>RAVEN</span> <span size='x-large' weight='bold'>TRANSLATE</span>\n<span foreground='#94a3b8'>Make the translation workspace yours. Changes are applied when you save.</span>")
+        .arg("--text-width=62")
+        .arg("--text=<span size='x-large' weight='bold' foreground='#67e8f9'>RAVEN</span> <span size='x-large' weight='bold'>TRANSLATE</span>\n<span foreground='#94a3b8'>Settings are grouped by task. Save applies changes from every tab.</span>")
         .arg(format!("--css={DARK_CSS}"))
-        .arg(format!("--separator={OUTPUT_SEPARATOR}"))
         .arg("--item-separator=!")
+        .arg("--tab=Translation!preferences-desktop-locale!Engine and languages")
+        .arg("--tab=OCR!accessories-text-editor!Recognition settings")
+        .arg("--tab=Backend!preferences-system!Argos and LibreTranslate")
+        .arg("--tab=Overlay!video-display!Floating result window")
+        .arg("--buttons-layout=end")
         .arg("--button=Cancel:1")
-        .arg("--button=Advanced…!preferences-other!Python and bridge paths:3")
-        .arg("--button=Restore defaults!edit-clear!Reset the form to factory values:2")
-        .arg("--button=Save changes!document-save!Save preferences for Raven Translate:0")
-        .arg("--field=01 · Translation engine!Choose the service that will translate recognized text:CB")
-        .arg("--field=Source language!Choose the language currently shown on screen:CB")
-        .arg("--field=Target language!Choose the language you want to read:CB")
-        .arg("--field=02 · OCR / English!Recognize English text:CHK")
-        .arg("--field=OCR / Persian!Recognize Persian text:CHK")
-        .arg("--field=OCR mode!Auto is recommended for mixed screen content:CB")
-        .arg("--field=03 · Argos model folder!Used only by the offline Argos engine:DIR")
-        .arg("--field=LibreTranslate server URL!Used only by the LibreTranslate engine; environment variables can override it")
-        .arg("--field=04 · Show translation overlay!Display translated text in a floating window:CHK")
-        .arg("--field=Overlay width (px)!Width of the floating translation window:NUM")
-        .arg("--field=Overlay height (px)!Height of the floating translation window:NUM")
-        .arg(engine_choices(&settings.translation_engine))
-        .arg(language_choices(&settings.source_language, true))
-        .arg(language_choices(&settings.target_language, false))
-        .arg(if settings.ocr_languages.iter().any(|value| value == "eng" || value == "en") {
-            "TRUE"
-        } else {
-            "FALSE"
-        })
-        .arg(if settings.ocr_languages.iter().any(|value| value == "fas" || value == "fa") {
-            "TRUE"
-        } else {
-            "FALSE"
-        })
-        .arg(ocr_mode_choices(&settings.ocr_mode))
-        .arg(optional_path(&settings.argos_dir))
-        .arg(settings.libretranslate_url.as_deref().unwrap_or_default())
-        .arg(if settings.show_overlay { "TRUE" } else { "FALSE" })
-        .arg(format!("{}!1..4096!1", settings.overlay_width.clamp(1, 4096)))
-        .arg(format!("{}!1..4096!1", settings.overlay_height.clamp(1, 4096)));
+        .arg("--button=Restore defaults!edit-clear!Reset every tab to factory values:2")
+        .arg("--button=Save changes!document-save!Save all preferences:0")
+        .output()
+        .map_err(map_yad_start_error)?;
 
-    command.output().map_err(map_yad_start_error)
+    if output.status.code() == Some(0) {
+        let mut tab_outputs = Vec::with_capacity(tabs.len());
+        for child in tabs {
+            tab_outputs.push(child.wait_with_output()?.stdout);
+        }
+
+        output.stdout = combine_tab_outputs(&tab_outputs).map_err(io::Error::other)?;
+    } else {
+        stop_children(&mut tabs);
+    }
+
+    Ok(output)
 }
 
-fn run_advanced_form(settings: &AppSettings) -> io::Result<Output> {
-    Command::new("yad")
+fn spawn_form_tab(
+    key: &str,
+    tab_number: usize,
+    heading: &str,
+    description: &str,
+    fields: &[&str],
+    values: &[String],
+) -> io::Result<Child> {
+    if fields.len() != values.len() {
+        return Err(io::Error::other("YAD tab fields and defaults do not match"));
+    }
+
+    let text = format!(
+        "<span weight='bold' size='large' foreground='#67e8f9'>{heading}</span>\n\
+         <span foreground='#94a3b8'>{description}</span>"
+    );
+
+    let mut command = Command::new("yad");
+    command
+        .arg(format!("--plug={key}"))
+        .arg(format!("--tabnum={tab_number}"))
         .arg("--form")
-        .arg("--center")
-        .arg("--width=680")
+        .arg("--no-buttons")
+        .arg("--always-print-result")
+        .arg("--width=660")
+        .arg("--height=420")
         .arg("--borders=18")
-        .arg("--title=Raven Translate · Advanced Argos")
-        .arg("--window-icon=preferences-other")
-        .arg("--image=preferences-other")
-        .arg("--text=<span weight='bold' size='large'>Advanced Argos settings</span>\n<span foreground='#94a3b8'>Most users can leave these values unchanged. The embedded bridge and python3 work out of the box.</span>")
+        .arg("--columns=1")
+        .arg("--align=left")
+        .arg("--text-align=left")
+        .arg("--text-width=58")
+        .arg(format!("--text={text}"))
         .arg(format!("--css={DARK_CSS}"))
         .arg(format!("--separator={OUTPUT_SEPARATOR}"))
-        .arg("--button=Back:1")
-        .arg("--button=Apply:0")
-        .arg("--field=Python interpreter!Executable used to launch Argos:CE")
-        .arg("--field=External bridge script!Optional override; leave blank to use the embedded bridge:FL")
-        .arg(&settings.argos_python)
-        .arg(optional_path(&settings.argos_bridge))
-        .output()
+        .arg("--item-separator=!");
+
+    for field in fields {
+        command.arg(format!("--field={field}"));
+    }
+    for value in values {
+        command.arg(value);
+    }
+
+    command
+        .stdout(Stdio::piped())
+        .spawn()
         .map_err(map_yad_start_error)
+}
+
+fn stop_children(children: &mut [Child]) {
+    for child in children {
+        if child.try_wait().ok().flatten().is_none() {
+            let _ = child.kill();
+        }
+        let _ = child.wait();
+    }
+}
+
+fn combine_tab_outputs(outputs: &[Vec<u8>]) -> Result<Vec<u8>, String> {
+    const TAB_FIELD_COUNTS: [usize; 4] = [3, 3, 4, 3];
+
+    if outputs.len() != TAB_FIELD_COUNTS.len() {
+        return Err(format!(
+            "Expected {} settings tabs, received {}.",
+            TAB_FIELD_COUNTS.len(),
+            outputs.len()
+        ));
+    }
+
+    let mut combined = Vec::new();
+    for (output, field_count) in outputs.iter().zip(TAB_FIELD_COUNTS) {
+        for value in split_form_output(output, field_count)? {
+            combined.extend_from_slice(value.as_bytes());
+            combined.extend_from_slice(OUTPUT_SEPARATOR.as_bytes());
+        }
+    }
+
+    Ok(combined)
 }
 
 fn map_yad_start_error(error: io::Error) -> io::Error {
@@ -403,12 +489,8 @@ fn optional_path(path: &Option<PathBuf>) -> String {
         .unwrap_or_default()
 }
 
-fn parse_main_form_output(
-    output: &[u8],
-    argos_python: &PathBuf,
-    argos_bridge: Option<PathBuf>,
-) -> Result<AppSettings, String> {
-    let values = split_form_output(output, MAIN_FIELD_COUNT)?;
+fn parse_settings_output(output: &[u8]) -> Result<AppSettings, String> {
+    let values = split_form_output(output, SETTINGS_FIELD_COUNT)?;
 
     let translation_engine = parse_engine_choice(values[0])?;
     let source_language = parse_language_selection(values[1])?;
@@ -426,6 +508,11 @@ fn parse_main_form_output(
         return Err("Select at least one OCR language: English, Persian, or both.".to_owned());
     }
 
+    let argos_python = values[8].trim();
+    if argos_python.is_empty() {
+        return Err("Python interpreter cannot be empty.".to_owned());
+    }
+
     Ok(AppSettings {
         translation_engine,
         source_language,
@@ -433,24 +520,13 @@ fn parse_main_form_output(
         ocr_languages,
         ocr_mode: parse_ocr_mode(values[5])?,
         argos_dir: parse_optional_path(values[6]),
-        argos_python: argos_python.clone(),
-        argos_bridge,
         libretranslate_url: optional_string(values[7]),
-        show_overlay: parse_boolean(values[8])?,
-        overlay_width: parse_dimension(values[9], "Overlay width")?,
-        overlay_height: parse_dimension(values[10], "Overlay height")?,
+        argos_python: PathBuf::from(argos_python),
+        argos_bridge: parse_optional_path(values[9]),
+        show_overlay: parse_boolean(values[10])?,
+        overlay_width: parse_dimension(values[11], "Overlay width")?,
+        overlay_height: parse_dimension(values[12], "Overlay height")?,
     })
-}
-
-fn parse_advanced_form_output(output: &[u8]) -> Result<(PathBuf, Option<PathBuf>), String> {
-    let values = split_form_output(output, ADVANCED_FIELD_COUNT)?;
-    let python = values[0].trim();
-
-    if python.is_empty() {
-        return Err("Python interpreter cannot be empty.".to_owned());
-    }
-
-    Ok((PathBuf::from(python), parse_optional_path(values[1])))
 }
 
 fn split_form_output<'a>(output: &'a [u8], expected_fields: usize) -> Result<Vec<&'a str>, String> {
@@ -603,23 +679,21 @@ mod tests {
 
     #[test]
     fn parses_main_form_with_language_choices_and_ocr_toggles() {
-        let settings = parse_main_form_output(
-            &output(&[
-                ARGOS_ENGINE_LABEL,
-                "English (en)",
-                "Persian (fa)",
-                "TRUE",
-                "TRUE",
-                "Auto (recommended)",
-                "/opt/argos",
-                "",
-                "TRUE",
-                "640",
-                "240",
-            ]),
-            &PathBuf::from("/custom/python"),
-            Some(PathBuf::from("/custom/bridge.py")),
-        )
+        let settings = parse_settings_output(&output(&[
+            ARGOS_ENGINE_LABEL,
+            "English (en)",
+            "Persian (fa)",
+            "TRUE",
+            "TRUE",
+            "Auto (recommended)",
+            "/opt/argos",
+            "http://localhost:5000",
+            "/custom/python",
+            "/custom/bridge.py",
+            "TRUE",
+            "640",
+            "240",
+        ]))
         .unwrap();
 
         assert_eq!(settings.translation_engine, "argos");
@@ -627,6 +701,9 @@ mod tests {
         assert_eq!(settings.target_language, "fa");
         assert_eq!(settings.ocr_languages, ["eng", "fas"]);
         assert_eq!(settings.argos_dir, Some(PathBuf::from("/opt/argos")));
+        assert_eq!(settings.libretranslate_url.as_deref(), Some("http://localhost:5000"));
+        assert_eq!(settings.argos_python, PathBuf::from("/custom/python"));
+        assert_eq!(settings.argos_bridge, Some(PathBuf::from("/custom/bridge.py")));
         assert_eq!(settings.overlay_width, 640);
         assert_eq!(settings.overlay_height, 240);
         assert!(settings.show_overlay);
@@ -634,15 +711,49 @@ mod tests {
     }
 
     #[test]
-    fn parses_advanced_settings_separately() {
-        let (python, bridge) = parse_advanced_form_output(&output(&[
-            "/usr/bin/python3.12",
-            "/opt/raven/argos_bridge.py",
-        ]))
-        .unwrap();
+    fn combines_notebook_tabs_in_a_stable_field_order() {
+        let tabs = vec![
+            output(&[ARGOS_ENGINE_LABEL, "English (en)", "Persian (fa)"]),
+            output(&["TRUE", "FALSE", "Auto (recommended)"]),
+            output(&[
+                "/opt/argos",
+                "http://localhost:5000",
+                "/usr/bin/python3.12",
+                "/opt/raven/argos_bridge.py",
+            ]),
+            output(&["TRUE", "640", "240"]),
+        ];
 
-        assert_eq!(python, PathBuf::from("/usr/bin/python3.12"));
-        assert_eq!(bridge, Some(PathBuf::from("/opt/raven/argos_bridge.py")));
+        let combined = combine_tab_outputs(&tabs).unwrap();
+        let values = split_form_output(&combined, SETTINGS_FIELD_COUNT).unwrap();
+
+        assert_eq!(values[0], ARGOS_ENGINE_LABEL);
+        assert_eq!(values[3], "TRUE");
+        assert_eq!(values[6], "/opt/argos");
+        assert_eq!(values[8], "/usr/bin/python3.12");
+        assert_eq!(values[10], "TRUE");
+        assert_eq!(values[12], "240");
+    }
+
+    #[test]
+    fn rejects_an_empty_python_interpreter_from_backend_tab() {
+        let values = [
+            ARGOS_ENGINE_LABEL,
+            "English (en)",
+            "Persian (fa)",
+            "TRUE",
+            "FALSE",
+            "Auto (recommended)",
+            "/opt/argos",
+            "",
+            "",
+            "",
+            "TRUE",
+            "640",
+            "240",
+        ];
+
+        assert!(parse_settings_output(&output(&values)).is_err());
     }
 
     #[test]
