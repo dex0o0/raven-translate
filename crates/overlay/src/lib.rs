@@ -20,8 +20,8 @@ impl OverlayConfig {
         Self {
             yad_binary: yad_binary.into(),
             timeout_seconds: 8,
-            width: 480,
-            height: 160,
+            width: 960,
+            height: 640,
             vertical_offset: 12,
         }
     }
@@ -110,15 +110,11 @@ pub fn show_overlay_with_config(
     let y = y
         .saturating_add(region_height.min(i32::MAX as u32) as i32)
         .saturating_add(config.vertical_offset);
-    let geometry = format!(
-        "{}x{}{}{}",
-        config.width,
-        config.height,
-        signed_offset(x),
-        signed_offset(y)
-    );
+    let width = format!("--width={}", config.width);
+    let height = format!("--height={}", config.height);
+    let position_x = format!("--posx={x}");
+    let position_y = format!("--posy={y}");
     let timeout = format!("--timeout={}", config.timeout_seconds);
-    let window_geometry = format!("--geometry={geometry}");
 
     let mut child = Command::new(&config.yad_binary)
         .args([
@@ -129,7 +125,10 @@ pub fn show_overlay_with_config(
             "--on-top",
             "--skip-taskbar",
             &timeout,
-            &window_geometry,
+            &width,
+            &height,
+            &position_x,
+            &position_y,
             "--title=Raven Translate",
         ])
         .stdin(Stdio::piped())
@@ -147,7 +146,9 @@ pub fn show_overlay_with_config(
     let output = child
         .wait_with_output()
         .map_err(OverlayError::CommandStart)?;
-    if !output.status.success() {
+    // YAD returns 70 when the timeout expires and 252 when the user closes
+    // the dialog with Escape or the window controls. Both are normal exits.
+    if !output.status.success() && !matches!(output.status.code(), Some(70 | 252)) {
         return Err(OverlayError::DisplayFailed {
             status: output.status,
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
@@ -177,14 +178,6 @@ fn parse_geometry(value: &str) -> Result<(i32, i32, u32, u32), OverlayError> {
     ))
 }
 
-fn signed_offset(value: i32) -> String {
-    if value >= 0 {
-        format!("+{value}")
-    } else {
-        value.to_string()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,10 +195,59 @@ mod tests {
         ));
     }
 
+    #[cfg(unix)]
     #[test]
-    fn formats_negative_window_offsets() {
-        assert_eq!(signed_offset(-20), "-20");
-        assert_eq!(signed_offset(20), "+20");
+    fn passes_explicit_window_size_and_accepts_normal_yad_close_codes() {
+        use std::{
+            fs,
+            os::unix::fs::PermissionsExt,
+            sync::atomic::{AtomicU64, Ordering},
+        };
+
+        static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+        let directory = std::env::temp_dir().join(format!(
+            "raven-overlay-test-{}-{}",
+            std::process::id(),
+            TEST_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&directory).unwrap();
+
+        let yad = directory.join("yad");
+        let arguments_path = directory.join("arguments");
+        let script = format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\ncat >/dev/null\nexit 252\n",
+            arguments_path.display()
+        );
+        fs::write(&yad, &script).unwrap();
+
+        let mut permissions = fs::metadata(&yad).unwrap().permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&yad, permissions).unwrap();
+
+        let config = OverlayConfig::new(&yad)
+            .with_size(960, 640)
+            .with_vertical_offset(10);
+
+        show_overlay_with_config("translated text", "100,200 300x400", &config).unwrap();
+
+        let arguments = fs::read_to_string(&arguments_path).unwrap();
+        for expected in ["--width=960", "--height=640", "--posx=100", "--posy=610"] {
+            assert!(
+                arguments.lines().any(|argument| argument == expected),
+                "missing YAD argument: {expected}"
+            );
+        }
+        assert!(!arguments.contains("--geometry="));
+
+        let timeout_script = script.replace("exit 252", "exit 70");
+        fs::write(&yad, timeout_script).unwrap();
+        show_overlay_with_config("translated text", "100,200 300x400", &config).unwrap();
+
+        assert_eq!(OverlayConfig::default().width, 960);
+        assert_eq!(OverlayConfig::default().height, 640);
+
+        let _ = fs::remove_dir_all(&directory);
     }
 
     #[test]
