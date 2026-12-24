@@ -23,7 +23,7 @@ with `raven-settings`. Language and OCR-mode selectors use compact GTK4
 `DropDown` widgets; file and folder fields open native chooser dialogs. OCR
 languages are independent toggles. Argos execution paths and the
 LibreTranslate endpoint are grouped in the Backend tab. The settings editor
-runs directly on Wayland or X11 without YAD notebook embedding or XWayland.
+runs directly on Wayland or X11 without external dialog embedding or XWayland.
 The `raven-translate` binary reads those same preferences on its next run.
 
 No shell is used for the capture commands, and the screen capture pipeline does not create a temporary image file. The CLI materializes the embedded Argos bridge script in the system temporary directory only when Argos is selected and no custom bridge path is configured.
