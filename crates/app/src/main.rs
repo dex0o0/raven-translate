@@ -574,6 +574,124 @@ mod tests {
         );
     }
 
+
+    #[test]
+    fn reads_saved_preferences_when_cli_options_are_omitted() {
+        let settings = AppSettings {
+            translation_engine: "libretranslate".to_owned(),
+            source_language: "auto".to_owned(),
+            target_language: "fa".to_owned(),
+            libretranslate_url: Some("https://translate.example".to_owned()),
+            overlay_width: 900,
+            overlay_height: 500,
+            show_overlay: false,
+            ..AppSettings::default()
+        };
+
+        let options = Options::parse_with_settings(
+            &[],
+            settings,
+            EnvironmentOverrides::default(),
+        )
+        .unwrap();
+
+        assert_eq!(options.engine, EngineChoice::LibreTranslate);
+        assert_eq!(options.source_language, Language::Auto);
+        assert_eq!(options.target_language, Language::Persian);
+        assert_eq!(options.overlay_width, 900);
+        assert_eq!(options.overlay_height, 500);
+        assert!(!options.show_overlay);
+        assert_eq!(
+            options.libretranslate_url.as_deref(),
+            Some("https://translate.example")
+        );
+    }
+
+    #[test]
+    fn command_line_options_override_saved_preferences() {
+        let settings = AppSettings {
+            source_language: "fa".to_owned(),
+            target_language: "en".to_owned(),
+            overlay_width: 640,
+            overlay_height: 480,
+            show_overlay: false,
+            ..AppSettings::default()
+        };
+
+        let options = Options::parse_with_settings(
+            &args(&[
+                "--source-language",
+                "en",
+                "--target-language",
+                "fa",
+                "--overlay",
+                "--overlay-width",
+                "900",
+            ]),
+            settings,
+            EnvironmentOverrides::default(),
+        )
+        .unwrap();
+
+        assert_eq!(options.source_language, Language::English);
+        assert_eq!(options.target_language, Language::Persian);
+        assert_eq!(options.overlay_width, 900);
+        assert_eq!(options.overlay_height, 480);
+        assert!(options.show_overlay);
+    }
+
+    #[test]
+    fn environment_overrides_saved_backend_paths_but_cli_has_final_precedence() {
+        let settings = AppSettings {
+            argos_dir: Some(PathBuf::from("/saved/argos")),
+            ..AppSettings::default()
+        };
+        let environment = EnvironmentOverrides {
+            argos_dir: Some(PathBuf::from("/environment/argos")),
+            ..EnvironmentOverrides::default()
+        };
+
+        let options = Options::parse_with_settings(
+            &args(&[
+                "--source-language",
+                "en",
+                "--target-language",
+                "fa",
+                "--argos-dir",
+                "/cli/argos",
+            ]),
+            settings,
+            environment,
+        )
+        .unwrap();
+
+        assert_eq!(options.argos_dir, Some(PathBuf::from("/cli/argos")));
+    }
+
+    #[test]
+    fn save_settings_flag_is_explicit_and_api_keys_are_not_persisted() {
+        let options = Options::parse_with_settings(
+            &args(&[
+                "--source-language",
+                "en",
+                "--target-language",
+                "fa",
+                "--save-settings",
+            ]),
+            AppSettings::default(),
+            EnvironmentOverrides {
+                libretranslate_api_key: Some("secret".to_owned()),
+                ..EnvironmentOverrides::default()
+            },
+        )
+        .unwrap();
+
+        assert!(options.save_settings);
+        let serialized = serde_json::to_string(&options.to_app_settings()).unwrap();
+        assert!(!serialized.contains("secret"));
+        assert!(!serialized.contains("api_key"));
+    }
+
     #[test]
     fn materializes_and_cleans_up_embedded_argos_bridge() {
         let (path, guard) = resolve_argos_bridge(None).unwrap();
