@@ -71,7 +71,7 @@ The default test suite is designed to run without a real Wayland session, `slurp
 
 ## Run the application
 
-The CLI requires explicit source and target languages. OCR defaults to English plus Persian, and the Argos backend is selected by default:
+The CLI reads source and target languages from persistent settings by default (English to Persian on a fresh installation). OCR defaults to English plus Persian, and the Argos backend is selected by default. You can still override every preference with CLI options:
 
 ```bash
 cargo run -p raven-app -- \
