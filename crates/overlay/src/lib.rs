@@ -178,7 +178,6 @@ fn parse_geometry(value: &str) -> Result<(i32, i32, u32, u32), OverlayError> {
     ))
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
