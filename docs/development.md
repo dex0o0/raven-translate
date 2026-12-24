@@ -19,7 +19,7 @@ For a complete local capture-to-text run, install:
 
 Optional dependencies:
 
-- YAD (`yad`) for displaying translated text in a positioned overlay.
+- YAD (`yad`) for the graphical settings editor and positioned translation overlay.
 - Python 3 and `argostranslate` for the Argos backend.
 - A reachable LibreTranslate-compatible endpoint for the online backend.
 - ImageMagick's `magick` command only if using the optional image preprocessing path.
@@ -40,7 +40,7 @@ cargo check --workspace --all-targets
 # Run the default test suite
 cargo test --workspace
 
-# Build all workspace crates
+# Build all workspace crates and binaries
 cargo build --workspace
 ```
 
@@ -48,10 +48,10 @@ Before opening a pull request, run formatting, workspace checks, and tests. CI r
 
 ## Running the CLI
 
-The application binary is named `raven` and is provided by the `raven-app` crate. A complete Argos-based run is:
+The application package provides the `raven` binary. A complete Argos-based run is:
 
 ```bash
-cargo run -p raven-app -- \
+cargo run -p raven-app --bin raven -- \
   --source-language en \
   --target-language fa \
   --argos-dir /path/to/argos-data
@@ -63,7 +63,19 @@ The Argos directory must contain the `data`, `cache`, and `config` subdirectorie
 
 For LibreTranslate, pass `--engine libretranslate` and `--libretranslate-url`. An API key, when needed, is read from `RAVEN_LIBRETRANSLATE_API_KEY`.
 
-Run `cargo run -p raven-app -- --help` to list all supported options.
+Run `cargo run -p raven-app --bin raven -- --help` to list all supported options.
+
+## Graphical settings editor
+
+The `raven-config` binary opens a YAD form backed by the shared `AppSettings` model:
+
+```bash
+cargo run -p raven-app --bin raven-config
+```
+
+The editor can update translation engine and language codes, OCR languages and segmentation mode, Argos paths, the LibreTranslate URL, and overlay visibility/dimensions. It saves through `AppSettings::save_default`, so the next `raven` run reads the saved values. Restore defaults only changes the form until Save is pressed.
+
+YAD is a runtime dependency for this binary. The editor intentionally does not expose API keys; configure `RAVEN_LIBRETRANSLATE_API_KEY` in the environment.
 
 ## Testing with real Wayland tools
 
@@ -107,15 +119,14 @@ closes after its default eight-second timeout. Use `OverlayConfig` and
 timeout, or vertical offset. The overlay call blocks until the window closes
 or times out.
 
-YAD is an optional runtime dependency; compiling and testing the workspace
-does not require a running desktop session or an installed YAD binary.
+YAD is an optional runtime dependency unless you use the settings editor or overlay. Compiling and testing the workspace does not require a running desktop session or an installed YAD binary.
 
 ## Persistent application settings
 
-The raven-settings crate exposes AppSettings::load_default and
-AppSettings::save_default for the shared configuration file. The default
-path is XDG_CONFIG_HOME/raven-translate/settings.json, or
-HOME/.config/raven-translate/settings.json when XDG config home is not
+The raven-settings crate exposes `AppSettings::load_default` and
+`AppSettings::save_default` for the shared configuration file. The default
+path is `XDG_CONFIG_HOME/raven-translate/settings.json`, or
+`HOME/.config/raven-translate/settings.json` when XDG config home is not
 set to an absolute path.
 
 The settings crate can be tested independently:
@@ -129,7 +140,8 @@ optional when usable values are present in the settings file.
 
 Use `--save-settings` to persist the effective non-secret CLI configuration.
 Without it, one-time command-line overrides are not written back. API keys
-remain environment-only and are never written to the settings file.
+remain environment-only and are never written to the settings file. The
+`raven-config` GUI edits the same settings file directly.
 
 ## Argos integration tests
 
