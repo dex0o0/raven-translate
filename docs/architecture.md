@@ -34,7 +34,7 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 
 - Provides the runnable `raven` and `raven-config` binaries.
 - The `raven` binary loads persistent preferences from `raven-settings` and applies environment/CLI overrides.
-- The `raven-config` binary provides a two-column YAD settings editor with language dropdowns, OCR toggles, backend settings, and an Advanced Argos dialog.
+- The `raven-config` binary provides a compact, four-tab YAD notebook with language dropdowns, OCR toggles, backend settings, and overlay preferences. Its notebook and tab plug processes use the GTK X11 backend so the XEmbed-based tabs work through XWayland on Wayland sessions.
 - Parses source/target languages, OCR languages, OCR mode, engine selection, and backend configuration.
 - Saves effective non-secret CLI preferences when `--save-settings` is requested.
 - Creates the selected translation engine and calls the core pipeline.
