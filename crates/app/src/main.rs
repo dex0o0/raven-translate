@@ -102,6 +102,7 @@ impl fmt::Display for CliError {
 impl Error for CliError {}
 
 impl Options {
+    #[cfg(test)]
     fn parse(args: &[String]) -> Result<Self, CliError> {
         Self::parse_with_settings(
             args,
@@ -576,7 +577,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn reads_saved_preferences_when_cli_options_are_omitted() {
         let settings = AppSettings {
@@ -590,12 +590,8 @@ mod tests {
             ..AppSettings::default()
         };
 
-        let options = Options::parse_with_settings(
-            &[],
-            settings,
-            EnvironmentOverrides::default(),
-        )
-        .unwrap();
+        let options =
+            Options::parse_with_settings(&[], settings, EnvironmentOverrides::default()).unwrap();
 
         assert_eq!(options.engine, EngineChoice::LibreTranslate);
         assert_eq!(options.source_language, Language::Auto);
@@ -704,10 +700,7 @@ mod tests {
         .unwrap();
 
         assert!(options.save_settings);
-        assert_eq!(
-            options.libretranslate_api_key.as_deref(),
-            Some("secret")
-        );
+        assert_eq!(options.libretranslate_api_key.as_deref(), Some("secret"));
         let settings = options.to_app_settings();
         assert_eq!(settings.source_language, "en");
         assert_eq!(settings.target_language, "fa");
