@@ -17,19 +17,22 @@ The currently implemented application path is:
 9. `raven-app` prints the recognized and translated text and optionally invokes `raven-overlay`.
 10. `raven-overlay` passes the translated text to YAD and positions an always-on-top window below the selected screen region.
 
+The separate `raven-config` binary presents the shared settings through a YAD form and saves them with `raven-settings`. The main `raven` binary reads those same preferences on its next run.
+
 No shell is used for the capture commands, and the screen capture pipeline does not create a temporary image file. The CLI materializes the embedded Argos bridge script in the system temporary directory only when Argos is selected and no custom bridge path is configured.
 
 ## Crate responsibilities
 
 ### `raven-app`
 
-- Provides the runnable `raven` command.
-- Loads persistent preferences from `raven-settings` and applies environment/CLI overrides.
+- Provides the runnable `raven` and `raven-config` binaries.
+- The `raven` binary loads persistent preferences from `raven-settings` and applies environment/CLI overrides.
+- The `raven-config` binary provides the graphical settings editor using YAD.
 - Parses source/target languages, OCR languages, OCR mode, engine selection, and backend configuration.
-- Saves effective non-secret preferences when `--save-settings` is requested.
+- Saves effective non-secret CLI preferences when `--save-settings` is requested.
 - Creates the selected translation engine and calls the core pipeline.
 - Prints recognized and translated text, then optionally displays the overlay.
-- Keeps API keys in environment variables rather than command-line arguments.
+- Keeps API keys in environment variables rather than command-line arguments or the settings file.
 
 ### `raven-capture`
 
@@ -78,7 +81,8 @@ No shell is used for the capture commands, and the screen capture pipeline does 
 - Creates parent directories and writes settings through a temporary file
   followed by an atomic rename.
 - Does not store API keys; secrets remain in environment variables.
-- The CLI loads these preferences at startup and writes them only when explicitly asked with `--save-settings`.
+- The CLI loads these preferences at startup; the `raven-config` editor updates
+  the same file.
 
 ## Workspace structure
 
@@ -87,6 +91,9 @@ raven-translate/
 ├── .github/workflows/ci.yml
 ├── crates/
 │   ├── app/
+│   │   └── src/
+│   │       ├── main.rs
+│   │       └── settings_ui.rs
 │   ├── capture/
 │   ├── core/
 │   ├── ocr/

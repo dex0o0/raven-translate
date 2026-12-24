@@ -8,6 +8,10 @@ license.workspace = true
 name = "raven"
 path = "src/main.rs"
 
+[[bin]]
+name = "raven-config"
+path = "src/settings_ui.rs"
+
 [dependencies]
 raven-core = { path = "../core" }
 raven-overlay = { path = "../overlay" }

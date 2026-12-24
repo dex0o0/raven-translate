@@ -1,6 +1,6 @@
 # Persistent settings
 
-The raven-settings crate provides a serializable configuration model and
+The `raven-settings` crate provides a serializable configuration model and
 persistent JSON storage for Raven Translate. It is intentionally independent
 of the CLI and GUI layers so both can share the same preferences.
 
@@ -8,19 +8,19 @@ of the CLI and GUI layers so both can share the same preferences.
 
 The default path follows the XDG Base Directory convention:
 
-- XDG_CONFIG_HOME/raven-translate/settings.json when XDG_CONFIG_HOME is set
+- `XDG_CONFIG_HOME/raven-translate/settings.json` when `XDG_CONFIG_HOME` is set
   to an absolute path.
-- Otherwise, HOME/.config/raven-translate/settings.json.
+- Otherwise, `HOME/.config/raven-translate/settings.json`.
 
 The parent directory is created automatically when settings are saved. On Unix,
 the newly-created settings file is restricted to owner read/write permissions.
 
 ## Stored preferences
 
-AppSettings contains the translation engine and language choices, OCR
+`AppSettings` contains the translation engine and language choices, OCR
 languages and mode, Argos paths, LibreTranslate endpoint, overlay visibility,
 and overlay dimensions. API keys are deliberately excluded. Keep
-RAVEN_LIBRETRANSLATE_API_KEY in the environment rather than storing it in
+`RAVEN_LIBRETRANSLATE_API_KEY` in the environment rather than storing it in
 the general settings file.
 
 The default values match the current CLI defaults: Argos, English to Persian,
@@ -37,11 +37,33 @@ Load the default settings (a missing file returns defaults):
     settings.overlay_height = 180;
     settings.save_default()?;
 
-For tests or callers that manage their own paths, use load_from and save_to.
+For tests or callers that manage their own paths, use `load_from` and `save_to`.
 
-Malformed JSON and invalid values return an io::Error; they are not silently
+Malformed JSON and invalid values return an `io::Error`; they are not silently
 replaced with defaults. Writes use a temporary sibling file followed by a
 rename, avoiding partially-written configuration files.
+
+## Graphical editor
+
+Run the settings window from the repository root:
+
+    cargo run -p raven-app --bin raven-config
+
+The editor uses YAD to present fields for:
+
+- Translation engine, source language, and target language.
+- Tesseract language codes and OCR segmentation mode.
+- Argos data directory, Python interpreter, and optional external bridge script.
+- LibreTranslate server URL.
+- Overlay visibility and width/height.
+
+The Save button writes through `AppSettings::save_default`. Restore defaults
+only resets the current form; the configuration file is not changed until Save
+is pressed. Cancel or closing the dialog leaves the existing settings intact.
+
+YAD is required at runtime for this editor. API keys are intentionally not
+exposed in the form or written to the settings file; keep them in environment
+variables.
 
 ## CLI integration
 
