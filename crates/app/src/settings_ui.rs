@@ -148,6 +148,18 @@ fn run() -> Result<(), Box<dyn Error>> {
             Some(1 | 252) => return Ok(()),
             Some(2) => settings = AppSettings::default(),
             Some(3) => {
+                match parse_main_form_output(
+                    &output.stdout,
+                    &settings.argos_python,
+                    settings.argos_bridge.clone(),
+                ) {
+                    Ok(updated) => settings = updated,
+                    Err(message) => {
+                        show_message("--error", "Check your settings", &message);
+                        continue;
+                    }
+                }
+
                 let advanced = run_advanced_form(&settings)?;
                 match advanced.status.code() {
                     Some(0) => match parse_advanced_form_output(&advanced.stdout) {
@@ -199,6 +211,7 @@ fn run_main_form(settings: &AppSettings) -> io::Result<Output> {
         .arg("--homogeneous")
         .arg("--align=left")
         .arg("--buttons-layout=end")
+        .arg("--always-print-result")
         .arg("--title=Raven Translate · Preferences")
         .arg("--window-icon=preferences-system")
         .arg("--image=preferences-system")
@@ -224,11 +237,8 @@ fn run_main_form(settings: &AppSettings) -> io::Result<Output> {
         .arg("--field=Overlay width (px)!Width of the floating translation window:NUM")
         .arg("--field=Overlay height (px)!Height of the floating translation window:NUM")
         .arg(engine_choices(&settings.translation_engine))
-        .arg(language_choices(
-            &settings.source_language,
-            settings.translation_engine == "libretranslate",
-        ))
-        .arg(language_choices(&settings.target_language, false))
+        .arg(language_choices(&settings.source_language))
+        .arg(language_choices(&settings.target_language))
         .arg(if settings.ocr_languages.iter().any(|value| value == "eng" || value == "en") {
             "TRUE"
         } else {
@@ -292,14 +302,11 @@ fn engine_choices(selected: &str) -> String {
     format!("^{selected}!{ARGOS_ENGINE_LABEL}!{LIBRETRANSLATE_ENGINE_LABEL}")
 }
 
-fn language_choices(selected: &str, allow_auto: bool) -> String {
+fn language_choices(selected: &str) -> String {
     let selected = language_label(selected);
     let mut choices = Vec::new();
 
-    if allow_auto {
-        choices.push(AUTO_LANGUAGE_LABEL.to_owned());
-    }
-
+    choices.push(AUTO_LANGUAGE_LABEL.to_owned());
     choices.extend(
         LANGUAGE_CHOICES
             .iter()
@@ -322,7 +329,7 @@ fn language_label(code: &str) -> String {
 
     LANGUAGE_CHOICES
         .iter()
-        .find(|(_, candidate)| *candidate == normalized)
+        .find(|(_, candidate)| candidate.eq_ignore_ascii_case(&normalized))
         .map(|(name, language_code)| format!("{name} ({language_code})"))
         .unwrap_or_else(|| format!("Other ({normalized})"))
 }
@@ -331,7 +338,7 @@ fn normalize_language_code(code: &str) -> String {
     match code.trim().to_ascii_lowercase().as_str() {
         "eng" => "en".to_owned(),
         "fas" => "fa".to_owned(),
-        value => value.to_owned(),
+        _ => code.trim().to_owned(),
     }
 }
 
@@ -389,7 +396,11 @@ fn optional_path(path: &Option<PathBuf>) -> String {
         .unwrap_or_default()
 }
 
-fn parse_main_form_output(output: &[u8]) -> Result<AppSettings, String> {
+fn parse_main_form_output(
+    output: &[u8],
+    argos_python: &PathBuf,
+    argos_bridge: Option<PathBuf>,
+) -> Result<AppSettings, String> {
     let values = split_form_output(output, MAIN_FIELD_COUNT)?;
 
     let translation_engine = parse_engine_choice(values[0])?;
@@ -415,8 +426,8 @@ fn parse_main_form_output(output: &[u8]) -> Result<AppSettings, String> {
         ocr_languages,
         ocr_mode: parse_ocr_mode(values[5])?,
         argos_dir: parse_optional_path(values[6]),
-        argos_python: PathBuf::from("python3"),
-        argos_bridge: None,
+        argos_python: argos_python.clone(),
+        argos_bridge,
         libretranslate_url: optional_string(values[7]),
         show_overlay: parse_boolean(values[8])?,
         overlay_width: parse_dimension(values[9], "Overlay width")?,
@@ -566,13 +577,13 @@ mod tests {
 
     #[test]
     fn language_fields_are_non_editable_choices() {
-        let source = language_choices("fa", true);
-        let target = language_choices("en", false);
+        let source = language_choices("fa");
+        let target = language_choices("en");
 
         assert!(source.starts_with("^Persian (fa)!"));
         assert!(source.contains(AUTO_LANGUAGE_LABEL));
         assert!(target.starts_with("^English (en)!"));
-        assert!(!target.contains(AUTO_LANGUAGE_LABEL));
+        assert!(target.contains(AUTO_LANGUAGE_LABEL));
     }
 
     #[test]
@@ -603,7 +614,7 @@ mod tests {
             "TRUE",
             "640",
             "240",
-        ]))
+        ]), &PathBuf::from("/custom/python"), Some(PathBuf::from("/custom/bridge.py")))
         .unwrap();
 
         assert_eq!(settings.translation_engine, "argos");
