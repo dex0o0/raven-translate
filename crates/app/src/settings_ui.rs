@@ -183,10 +183,10 @@ fn run() -> Result<(), Box<dyn Error>> {
                         .into());
                     }
                     None => {
-                        return Err(
-                            io::Error::other("advanced settings dialog was terminated by a signal")
-                                .into(),
-                        );
+                        return Err(io::Error::other(
+                            "advanced settings dialog was terminated by a signal",
+                        )
+                        .into());
                     }
                 }
             }
@@ -373,11 +373,7 @@ fn ocr_mode_choices(selected: &str) -> String {
         _ => "Auto (recommended)",
     };
 
-    let mut choices = vec![
-        "Auto (recommended)",
-        "Block",
-        "Line",
-    ];
+    let mut choices = vec!["Auto (recommended)", "Block", "Line"];
     choices.retain(|choice| *choice != selected);
     choices.insert(0, selected);
 
@@ -454,16 +450,10 @@ fn parse_advanced_form_output(output: &[u8]) -> Result<(PathBuf, Option<PathBuf>
         return Err("Python interpreter cannot be empty.".to_owned());
     }
 
-    Ok((
-        PathBuf::from(python),
-        parse_optional_path(values[1]),
-    ))
+    Ok((PathBuf::from(python), parse_optional_path(values[1])))
 }
 
-fn split_form_output<'a>(
-    output: &'a [u8],
-    expected_fields: usize,
-) -> Result<Vec<&'a str>, String> {
+fn split_form_output<'a>(output: &'a [u8], expected_fields: usize) -> Result<Vec<&'a str>, String> {
     let output = str::from_utf8(output)
         .map_err(|_| "The settings dialog returned invalid text.".to_owned())?;
     let output = output.trim_end_matches(['\r', '\n']);
@@ -613,19 +603,23 @@ mod tests {
 
     #[test]
     fn parses_main_form_with_language_choices_and_ocr_toggles() {
-        let settings = parse_main_form_output(&output(&[
-            ARGOS_ENGINE_LABEL,
-            "English (en)",
-            "Persian (fa)",
-            "TRUE",
-            "TRUE",
-            "Auto (recommended)",
-            "/opt/argos",
-            "",
-            "TRUE",
-            "640",
-            "240",
-        ]), &PathBuf::from("/custom/python"), Some(PathBuf::from("/custom/bridge.py")))
+        let settings = parse_main_form_output(
+            &output(&[
+                ARGOS_ENGINE_LABEL,
+                "English (en)",
+                "Persian (fa)",
+                "TRUE",
+                "TRUE",
+                "Auto (recommended)",
+                "/opt/argos",
+                "",
+                "TRUE",
+                "640",
+                "240",
+            ]),
+            &PathBuf::from("/custom/python"),
+            Some(PathBuf::from("/custom/bridge.py")),
+        )
         .unwrap();
 
         assert_eq!(settings.translation_engine, "argos");
@@ -648,10 +642,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(python, PathBuf::from("/usr/bin/python3.12"));
-        assert_eq!(
-            bridge,
-            Some(PathBuf::from("/opt/raven/argos_bridge.py"))
-        );
+        assert_eq!(bridge, Some(PathBuf::from("/opt/raven/argos_bridge.py")));
     }
 
     #[test]
