@@ -49,17 +49,30 @@ Run the settings window from the repository root:
 
     cargo run -p raven-app --bin raven-config
 
-The editor uses YAD to present fields for:
+The editor uses a two-column YAD form with clearly grouped Translation, OCR,
+Backend, and Overlay sections.
 
-- Translation engine, source language, and target language.
-- Tesseract language codes and OCR segmentation mode.
-- Argos data directory, Python interpreter, and optional external bridge script.
-- LibreTranslate server URL.
-- Overlay visibility and width/height.
+- Source and target languages are non-editable dropdowns showing language
+  names and their language codes. Automatic source detection is offered for
+  LibreTranslate; Argos requires an explicit source language.
+- English and Persian OCR are separate checkboxes, and the OCR segmentation
+  mode is a dropdown.
+- The Argos model directory and LibreTranslate server URL are separate
+  because they configure different engines. Only the selected engine uses
+  its corresponding backend configuration.
+- Overlay visibility and width/height are kept together. Width and height are
+  distinct values, not duplicate settings.
+- Optional Argos Python interpreter and external bridge overrides live in a
+  separate Advanced dialog so they do not crowd the main page.
+
+The language picker offers common language codes and preserves a previously
+saved custom code as an `Other` choice. The selected Argos models or remote
+LibreTranslate server must still support the chosen language pair.
 
 The Save button writes through `AppSettings::save_default`. Restore defaults
-only resets the current form; the configuration file is not changed until Save
-is pressed. Cancel or closing the dialog leaves the existing settings intact.
+only resets the working form; the configuration file is not changed until Save
+is pressed. Values changed in Advanced are also kept in memory until the main
+Save button is pressed. Cancel leaves the existing settings intact.
 
 YAD is required at runtime for this editor. API keys are intentionally not
 exposed in the form or written to the settings file; keep them in environment
